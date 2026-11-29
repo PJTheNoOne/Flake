@@ -179,7 +179,7 @@
       registries = ['docker.io']
     '';
   
-    home.stateVersion = "25.11";
+    home.stateVersion = "27.05";
     programs.home-manager.enable = true;
   };
 }

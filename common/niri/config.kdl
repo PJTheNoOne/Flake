@@ -7,7 +7,6 @@ overview
 
 
 spawn-at-startup "hypridle"
-spawn-at-startup "kanshi"
 spawn-at-startup "waybar" // Bar
 spawn-at-startup "awww-daemon" // Wallpaper
 //spawn-at-startup "xwayland-satellite"
@@ -607,27 +606,8 @@ binds {
     Mod+Shift+P { power-off-monitors; }
     Mod+Shift+S { screenshot; }
 }
-output "eDP-1" {
-    off
-
-    mode "1920x1200@60.003"
-
-    scale 1.0
-
-    transform "normal"
-    position x=0 y=0
-
-}
 hotkey-overlay {
     skip-at-startup
-}
-output "HDMI-A-1" {
-    mode "1920x1080@30.000"
-
-    scale 1.0
-
-    transform "normal"
-    position x=1920 y=0
 }
 
 window-rule { match title=r"ONLYOFFICE"; default-window-height { proportion 1.0; }; clip-to-geometry true; }
