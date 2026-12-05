@@ -3,6 +3,7 @@
 {
   services.flatpak.enable = true;
   services.flatpak.packages = [
+    "com.orcaslicer.OrcaSlicer"
     "app.zen_browser.zen"
     "md.obsidian.Obsidian"
 #    "com.visualstudio.code"

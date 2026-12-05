@@ -108,8 +108,6 @@
       (import ./fonts/protomolecule.nix { inherit pkgs; })
       ripgrep
       chromium
-      orca-slicer
-
     ];
   
     nixCats = {
@@ -179,7 +177,7 @@
       registries = ['docker.io']
     '';
   
-    home.stateVersion = "27.05";
+    home.stateVersion = "26.11";
     programs.home-manager.enable = true;
   };
 }

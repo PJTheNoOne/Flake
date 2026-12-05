@@ -615,3 +615,11 @@ window-rule { match title=r"ONLYOFFICE"; default-window-height { proportion 1.0;
 gestures {
     hot-corners
 }
+output "HDMI-A-1" {
+    mode "1920x1080@50.000"
+
+    scale 1.0
+
+    transform "normal"
+    position x=1536 y=0
+}
