@@ -83,7 +83,7 @@ For Decky you can also edit on the host and only build in the box.
 
 Install in both boxes (`@mariozechner/pi-coding-agent`). Run it **inside** the
 box so its shell tool uses the box's toolchain, not NixOS's. `PI_CODING_AGENT_DIR`
-points at `/home/pj/nix/common/pi/agent`, so models/skills/auth are shared with
+points at `/home/pj/nix/modules/features/dev/pi/agent`, so models/skills/auth are shared with
 the host. Network is shared, so your local llama endpoint just works.
 
 ## Gotchas

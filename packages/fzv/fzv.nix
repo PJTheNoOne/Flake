@@ -1,5 +1,5 @@
 # fzv: ripgrep + fzf search that opens results in vi.
-# Installed for every host via common/dev.nix.
+# Installed for every host via modules/features/dev/dev.nix.
 { writeShellApplication, ripgrep, fzf, bat, vim }:
 
 writeShellApplication {

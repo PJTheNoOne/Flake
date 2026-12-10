@@ -1,3 +1,4 @@
+# Gaming: Steam, LACT GPU control, SteamVR/OpenXR, Beat Saber mod manager.
 { pkgs, lib, config, ... }:
 {
   boot.extraModprobeConfig = ''

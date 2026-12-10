@@ -8,6 +8,18 @@
   imports =
     [ # Include the results of the hardware scan.
       ./hardware-configuration.nix
+      ./extend.nix   # host-only extras: hostname, iPhone tools, Intel GPU, LLM context size
+
+      # Shared by every host
+      ../../modules/core/core.nix         # base system: nix, networking, ssh, bluetooth...
+      ../../modules/home/home.nix         # home-manager: shell, git, neovim, everyday apps
+      ../../modules/desktop/desktop.nix   # niri window manager and the whole graphical session
+
+      # Optional feature groups
+      ../../modules/features/flatpak.nix
+      ../../modules/features/art.nix
+      ../../modules/features/dev/dev.nix
+      ../../modules/features/llm/llm.nix
     ];
 
   # Bootloader.

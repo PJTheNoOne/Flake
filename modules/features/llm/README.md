@@ -1,6 +1,6 @@
 # local-llm: llama.cpp router service
 
-Module: `common/llm.nix` (option namespace `services.local-llm`).
+Module: `modules/features/llm/local-llm-module.nix` (switched on in `llm.nix`) (option namespace `services.local-llm`).
 Imported by every host in `flake.nix` that wants local inference.
 
 This file is for a future you, or a future LLM, picking this up cold. It records
@@ -215,7 +215,7 @@ Nix cannot auto-refresh the store when a flake file is saved. `./file` is copied
 into the store at build time. To link to a live file instead, use home-manager's:
 
 ```nix
-config.lib.file.mkOutOfStoreSymlink "/home/pj/nix/common/pi/settings.json"
+config.lib.file.mkOutOfStoreSymlink "/home/pj/nix/modules/features/dev/pi/agent/settings.json"
 
 ```
 
@@ -236,5 +236,5 @@ docs and should be checked first if something breaks:
 
 Before this module there were three files all defining `services.local-llm`: an
 Ollama (Vulkan) module, a llama.cpp module, and a `vllm` package stub. Only one could
-be live. They were replaced by `common/llm.nix`; the others should stay deleted.
+be live. They were replaced by `modules/features/llm/local-llm-module.nix` (switched on in `llm.nix`); the others should stay deleted.
 The old host config also set `OLLAMA_*` variables, which do nothing now.

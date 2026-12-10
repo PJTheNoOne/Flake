@@ -1,6 +1,10 @@
-{ confg, pkgs, inputs, nix-flatpak, ...}:
-
+# Flatpak apps (via nix-flatpak).
+{ inputs, ... }:
 {
+  imports = [
+    inputs.nix-flatpak.nixosModules.nix-flatpak
+  ];
+
   services.flatpak.enable = true;
   services.flatpak.packages = [
     "com.orcaslicer.OrcaSlicer"

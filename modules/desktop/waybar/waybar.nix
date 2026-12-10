@@ -1,7 +1,6 @@
-{ lib, inputs, config, pkgs, ... }:{
-
-  fonts.packages = builtins.filter lib.attrsets.isDerivation (builtins.attrValues pkgs.nerd-fonts);
-
+# Waybar status bar. Its config files sit next to this file.
+{ pkgs, ... }:
+{
   home-manager.users.pj = {
     home.packages = with pkgs; [
       waybar

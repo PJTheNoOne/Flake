@@ -1,6 +1,6 @@
 {
   description = "Flake";
-  
+
   inputs = {
     niri.url = "github:YaLTer/niri";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -11,58 +11,22 @@
     nixCats.url = "github:BirdeeHub/nixCats-nvim";
     nirimod.url = "github:srinivasr/nirimod";
   };
-  outputs = { self, niri, nixpkgs, nixpkgs-stable, ghostty, home-manager, nix-flatpak, nixCats, nirimod, ... }@inputs: 
+
+  # Every host is described by hosts/<name>/configuration.nix.
+  # That file picks which modules (core, home, desktop, features) the host gets.
+  # `inputs` is passed to every module so they can use the flake inputs above.
+  outputs = { self, nixpkgs, ... }@inputs:
   {
     nixosConfigurations.craftingtable = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       specialArgs = { inherit inputs; };
-      modules = [
-        {
-          nixpkgs.config.allowUnfree = true;
-          _module.args.pkgs-stable = import nixpkgs-stable {
-            system = "x86_64-linux";
-            config.allowUnfree = true;
-          };
-        }
-        home-manager.nixosModules.home-manager 
-        ./hosts/craftingtable/configuration.nix
-        #./hosts/craftingtable/extend.nix
-        ./common/home.nix
-        nix-flatpak.nixosModules.nix-flatpak
-        ./common/flatpak.nix
-        ./common/niri/niri.nix
-        ./common/niri/waybar.nix
-        ./common/art.nix
-        ./common/game.nix
-        ./common/dev.nix
-        ./common/llm.nix
-        ./common/theme-switcher.nix
-      ];
+      modules = [ ./hosts/craftingtable/configuration.nix ];
     };
+
     nixosConfigurations.commandblock = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       specialArgs = { inherit inputs; };
-      modules = [
-        {
-          nixpkgs.config.allowUnfree = true;
-          _module.args.pkgs-stable = import nixpkgs-stable {
-            system = "x86_64-linux";
-            config.allowUnfree = true;
-          };
-        }
-        home-manager.nixosModules.home-manager 
-        ./hosts/commandblock/configuration.nix
-        ./hosts/commandblock/extend.nix
-        ./common/home.nix
-        nix-flatpak.nixosModules.nix-flatpak
-        ./common/flatpak.nix
-        ./common/niri/niri.nix
-        ./common/niri/waybar.nix
-	      ./common/art.nix
-        ./common/dev.nix
-        ./common/llm.nix
-        ./common/theme-switcher.nix
-      ];
+      modules = [ ./hosts/commandblock/configuration.nix ];
     };
   };
 }

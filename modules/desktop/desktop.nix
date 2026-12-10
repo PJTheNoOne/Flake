@@ -1,0 +1,17 @@
+# The graphical desktop: niri window manager and everything around it.
+# If it only matters when you are sitting at the screen, it lives here.
+{ ... }:
+{
+  imports = [
+    ./niri/niri.nix                     # window manager, portals, Xwayland, session tools
+    ./login.nix                         # ly login screen + keyring
+    ./idle-lock/idle-lock.nix           # hypridle + hyprlock
+    ./audio.nix                         # pipewire
+    ./waybar/waybar.nix                 # status bar
+    ./launcher.nix                      # fuzzel + window switcher
+    ./ghostty/ghostty.nix               # terminal
+    ./file-manager.nix                  # nautilus
+    ./fonts.nix
+    ./theme-switcher/theme-switcher.nix # runtime colour themes for ghostty/fuzzel/qt
+  ];
+}

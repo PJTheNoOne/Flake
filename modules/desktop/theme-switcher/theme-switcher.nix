@@ -1,4 +1,5 @@
-
+# Theme switcher: `theme-switch <name>` / `theme-switch-menu` recolour ghostty,
+# fuzzel and Qt apps at runtime from palettes.json.
 { pkgs, ... }:
 
 {
@@ -16,7 +17,7 @@
           glib
         ];
 
-        text = builtins.readFile ./theme-switcher/switch.sh;
+        text = builtins.readFile ./switch.sh;
       })
 
       # Interactive Fuzzel theme selector
@@ -63,7 +64,7 @@
     ];
 
     xdg.configFile."theme-switcher/palettes.json".source =
-      ./theme-switcher/palettes.json;
+      ./palettes.json;
 
     # Fuzzel imports the runtime-generated color configuration.
     programs.fuzzel.settings.main.include =
