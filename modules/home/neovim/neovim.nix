@@ -45,6 +45,16 @@
           settings = {
             wrapRc = true;
             aliases = [ "vim" "vi" ];
+            # Neovim 0.13 renamed share/applications/nvim.desktop to
+            # org.neovim.nvim.desktop, but nixCats' wrapper still expects the
+            # old name. Add a symlink until nixCats is fixed upstream.
+            neovim-unwrapped = pkgs.neovim-unwrapped.overrideAttrs (prev: {
+              postInstall = (prev.postInstall or "") + ''
+                if [ ! -e $out/share/applications/nvim.desktop ]; then
+                  ln -s org.neovim.nvim.desktop $out/share/applications/nvim.desktop
+                fi
+              '';
+            });
           };
           categories = {
             general = true;
