@@ -1,4 +1,4 @@
-# Terminal tools: bash, fzf, tmux, git.
+# Terminal tools: bash, fzf, tmux, git, gh.
 { pkgs, ... }:
 {
   home-manager.users.pj = {
@@ -13,6 +13,12 @@
         user.email = "pauldavidjacobson@gmail.com";
         user.name = "PJTheNoOne";
       };
+    };
+
+    # GitHub CLI; also registers itself as git's credential helper for github.com.
+    programs.gh = {
+      enable = true;
+      gitCredentialHelper.enable = true;
     };
 
     programs.tmux = {

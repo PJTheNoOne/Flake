@@ -44,6 +44,8 @@
       docker-compose
       distrobox
       claude-code
+      bubblewrap  # Claude Code's bash sandbox (sandbox.enabled in ~/.claude/settings.json)
+      socat       # network proxy for that sandbox
     ];
     programs.vscode = {
       enable = true;
