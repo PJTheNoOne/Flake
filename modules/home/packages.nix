@@ -18,6 +18,7 @@
       appimage-run
       ripgrep
       chromium
+      (import ../../packages/texowl.nix { inherit pkgs; })  # offline LaTeX editor (AppImage)
     ];
   };
 }
