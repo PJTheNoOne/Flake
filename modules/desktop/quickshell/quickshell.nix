@@ -1,0 +1,42 @@
+# Quickshell: the desktop shell, written in QML. For now it is the launcher
+# (apps, windows and themes; see config/Launcher.qml).
+#
+# config/ is linked "live" (out of store) into ~/.config/quickshell, and
+# Quickshell reloads QML as you save it, so edits apply without a rebuild.
+# The launcher's helper commands below do need a rebuild when changed.
+{ pkgs, ... }:
+let
+  # fzf + fre ranking for every launcher tab
+  launcher-rank = pkgs.writeShellApplication {
+    name = "launcher-rank";
+    runtimeInputs = with pkgs; [ coreutils gawk fzf fre ];
+    text = builtins.readFile ./scripts/launcher-rank.sh;
+  };
+
+  # Launcher providers: `<name> list` and `<name> run KEY`
+  launcher-windows = pkgs.writeShellApplication {
+    name = "launcher-windows";
+    runtimeInputs = [ pkgs.jq ];
+    inheritPath = true; # use the session's niri binary
+    text = builtins.readFile ./scripts/launcher-windows.sh;
+  };
+
+  launcher-themes = pkgs.writeShellApplication {
+    name = "launcher-themes";
+    runtimeInputs = with pkgs; [ coreutils jq ];
+    inheritPath = true; # theme-switch comes from the Home Manager profile
+    text = builtins.readFile ./scripts/launcher-themes.sh;
+  };
+in
+{
+  home-manager.users.pj = { config, ... }: {
+    home.packages = [
+      pkgs.quickshell
+      launcher-rank
+      launcher-windows
+      launcher-themes
+    ];
+
+    xdg.configFile."quickshell".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nix/modules/desktop/quickshell/config";
+  };
+}

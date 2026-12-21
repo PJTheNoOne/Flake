@@ -8,10 +8,10 @@
     ./idle-lock/idle-lock.nix           # hypridle + hyprlock
     ./audio.nix                         # pipewire
     ./waybar/waybar.nix                 # status bar
-    ./launcher.nix                      # fuzzel + window switcher
+    ./quickshell/quickshell.nix         # QML shell: launcher (apps, windows, themes)
     ./ghostty/ghostty.nix               # terminal
     ./file-manager.nix                  # nautilus
     ./fonts.nix
-    ./theme-switcher/theme-switcher.nix # runtime colour themes for ghostty/fuzzel/qt
+    ./theme-switcher/theme-switcher.nix # runtime colour themes for ghostty/waybar/qt
   ];
 }

@@ -1,5 +1,6 @@
 # Theme switcher: `theme-switch <name>` / `theme-switch-menu` recolour ghostty,
-# fuzzel and Qt apps at runtime from palettes.json.
+# waybar and Qt apps at runtime from palettes.json. Quickshell reads
+# palettes.json and the active theme itself (quickshell/config/Theme.qml).
 { pkgs, ... }:
 
 {
@@ -20,55 +21,18 @@
         text = builtins.readFile ./switch.sh;
       })
 
-      # Interactive Fuzzel theme selector
+      # Interactive theme selector: the Quickshell launcher's Themes tab
       (pkgs.writeShellApplication {
         name = "theme-switch-menu";
-
-        runtimeInputs = with pkgs; [
-          fuzzel
-          jq
-          coreutils
-        ];
-
-        # Inherit the Home Manager PATH so this script can find
-        # the separately installed theme-switch command.
-        inheritPath = true;
-
+        inheritPath = true; # qs comes from the Home Manager profile
         text = ''
-          palette_file="''${XDG_CONFIG_HOME:-"$HOME/.config"}/theme-switcher/palettes.json"
-
-          if ! [[ -f "$palette_file" ]]; then
-            echo "Palette file not found: $palette_file" >&2
-            exit 1
-          fi
-
-          if selected_theme="$(
-            jq -r '.themes | to_entries[] | .value.name' "$palette_file" |
-              fuzzel --dmenu --prompt="Select theme: "
-          )"; then
-
-            if [[ -z "$selected_theme" ]]; then
-              exit 0
-            fi
-
-            theme="$(
-              jq -er --arg name "$selected_theme" \
-                '.themes | to_entries[] | select(.value.name == $name) | .key' \
-                "$palette_file"
-            )"
-
-            theme-switch "$theme"
-          fi
+          qs ipc call launcher open themes
         '';
       })
     ];
 
     xdg.configFile."theme-switcher/palettes.json".source =
       ./palettes.json;
-
-    # Fuzzel imports the runtime-generated color configuration.
-    programs.fuzzel.settings.main.include =
-      "/home/pj/.config/fuzzel/theme-switcher.ini";
 
     qt = {
       enable = true;

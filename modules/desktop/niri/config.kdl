@@ -8,6 +8,7 @@ overview
 
 spawn-at-startup "hypridle"
 spawn-at-startup "waybar" // Bar
+spawn-at-startup "qs" // Quickshell (launcher)
 spawn-at-startup "awww-daemon" // Wallpaper
 //spawn-at-startup "xwayland-satellite"
 
@@ -366,9 +367,9 @@ binds {
 
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+T { spawn "ghostty"; }
-    // Each key closes any open fuzzel menu (launcher or window switcher), otherwise opens its own
-    Mod+D hotkey-overlay-title="App Launcher" { spawn "sh" "-c" "pkill -x fuzzel || fuzzel"; }
-    Mod+Shift+D hotkey-overlay-title="Switch Window" { spawn "sh" "-c" "pkill -x fuzzel || niri-window-switch"; }
+    // Quickshell launcher: each key opens its tab, switches to it, or closes the launcher if already there
+    Mod+D hotkey-overlay-title="App Launcher" { spawn "qs" "ipc" "call" "launcher" "toggle" "apps"; }
+    Mod+Shift+D hotkey-overlay-title="Switch Window" { spawn "qs" "ipc" "call" "launcher" "toggle" "windows"; }
     Mod+Alt+L cooldown-ms=500 { spawn "hyprlock"; }
     Mod+Z hotkey-overlay-title="Spawn Zen" { spawn "flatpak" "run" "app.zen_browser.zen"; }
     

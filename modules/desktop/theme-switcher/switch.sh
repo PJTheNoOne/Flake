@@ -200,27 +200,3 @@ printf '%s\n' "$theme" |
   write_atomic "$STATE_HOME/theme-switcher/current"
 
 printf 'Theme switched to: %s (%s)\n' "$name" "$theme"
-
-
-# ----------------------------------------------------------------------
-# Fuzzel
-# ----------------------------------------------------------------------
-
-{
-  printf '[colors]\n'
-  printf 'background=%s\n' "${bg#\#}ff"
-  printf 'text=%s\n' "${fg#\#}ff"
-  printf 'prompt=%s\n' "${accent#\#}ff"
-  printf 'placeholder=%s\n' "${muted#\#}ff"
-  printf 'input=%s\n' "${fg#\#}ff"
-  printf 'match=%s\n' "${cyan#\#}ff"
-  printf 'selection=%s\n' "${bg2#\#}ff"
-  printf 'selection-text=%s\n' "${fg#\#}ff"
-  printf 'selection-match=%s\n' "${accent#\#}ff"
-  printf 'border=%s\n' "${accent#\#}ff"
-
-  printf '\n[border]\n'
-  printf 'width=2\n'
-  printf 'radius=10\n'
-  printf 'selection-radius=6\n'
-} | write_atomic "$CONFIG_HOME/fuzzel/theme-switcher.ini"
