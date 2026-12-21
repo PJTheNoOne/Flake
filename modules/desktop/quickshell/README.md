@@ -6,6 +6,7 @@ It replaced fuzzel. It's the first piece of a full Quickshell desktop shell.
 ```
 modules/desktop/quickshell/
 ├── quickshell.nix            # installs qs + the helper scripts, links config/ into ~/.config/quickshell
+├── shortcuts.nix             # your own Apps-tab entries (web apps, commands)
 ├── config/                   # QML, linked live: saving reloads it, no rebuild needed
 │   ├── shell.qml             # entry point: lists every shell surface
 │   ├── Launcher.qml          # the launcher window, tabs, keys, IPC
@@ -83,6 +84,30 @@ to delete a word and <kbd>Ctrl</kbd>+<kbd>A</kbd> to select all.
 
 Because the window you're in is listed last, <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> then
 <kbd>Enter</kbd> takes you back to the window you used before.
+
+## Shortcuts
+
+Your own Apps-tab entries live in `shortcuts.nix`. Each one becomes an ordinary
+`.desktop` file, so it gets fuzzy search, usage ranking and icons like any app.
+Add one and rebuild; the launcher picks it up without a restart.
+
+```nix
+keychron-launcher = webApp {             # a website in its own Chromium window
+  name = "Keychron Launcher";
+  url = "https://launcher.keychron.com";
+  keywords = [ "keyboard" "keymap" ];    # optional extra search words
+};
+
+btop = command {                         # any command line
+  name = "btop";
+  command = "btop";
+  terminal = true;                       # run it in ghostty
+};
+```
+
+Both take an optional `icon`: an icon-theme name, or an absolute path to a PNG or SVG.
+Only the `hicolor` theme is installed, so generic names like `input-keyboard` won't
+resolve. Without an icon, the launcher shows the name's first letter.
 
 ## Running shell commands
 

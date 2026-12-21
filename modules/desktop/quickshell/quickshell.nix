@@ -29,6 +29,8 @@ let
   };
 in
 {
+  imports = [ ./shortcuts.nix ]; # extra Apps-tab entries (web apps, commands)
+
   home-manager.users.pj = { config, ... }: {
     home.packages = [
       pkgs.quickshell
