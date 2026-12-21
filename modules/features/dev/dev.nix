@@ -46,6 +46,7 @@
       claude-code
       bubblewrap  # Claude Code's bash sandbox (sandbox.enabled in ~/.claude/settings.json)
       socat       # network proxy for that sandbox
+      (callPackage ../../../packages/nix-ro/nix-ro.nix { })  # read-only nix for that sandbox
     ];
     programs.vscode = {
       enable = true;
