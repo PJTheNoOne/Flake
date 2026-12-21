@@ -31,6 +31,8 @@ in
   # outside Steam, so run both through `steam-run`.
   environment.systemPackages = with pkgs; [
     steamRun
+    # Steam launch options for Titanfall 2 VR: /run/current-system/sw/bin/tf2vr-steam %command%
+    (pkgs.callPackage ../../packages/tf2vr-steam/tf2vr-steam.nix { })
     python3
     cabextract
     curl
