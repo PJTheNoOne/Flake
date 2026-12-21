@@ -29,7 +29,12 @@ Singleton {
             fg: "#c0caf5",
             muted: "#565f89",
             red: "#f7768e",
+            orange: "#ff9e64",
+            yellow: "#e0af68",
+            green: "#9ece6a",
             cyan: "#7dcfff",
+            blue: "#7aa2f7",
+            purple: "#bb9af7",
             accent: "#7aa2f7"
         })
     readonly property var colors: themes[current] ?? fallback
@@ -40,6 +45,12 @@ Singleton {
     readonly property color fg: colors.fg
     readonly property color muted: colors.muted
     readonly property color red: colors.red
+    readonly property color orange: colors.orange
+    readonly property color yellow: colors.yellow
+    readonly property color green: colors.green
+    readonly property color cyan: colors.cyan
+    readonly property color blue: colors.blue
+    readonly property color purple: colors.purple
     readonly property color match: colors.cyan
     readonly property color accent: colors.accent
 

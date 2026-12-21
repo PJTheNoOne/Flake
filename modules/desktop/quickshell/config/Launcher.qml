@@ -23,10 +23,12 @@ import Quickshell.Widgets
 Scope {
     id: root
 
-    // Tabs, in Tab-key order. `remember: true` ranks recently used items first.
+    // Tabs, in Tab-key order. `remember: true` ranks recently used items
+    // first; `alt: true` means Shift+Enter runs `<command> alt KEY`.
     readonly property var providers: [
         { id: "apps", label: "Apps", builtin: true, remember: true },
         { id: "windows", label: "Windows", command: "launcher-windows" },
+        { id: "files", label: "Files", command: "launcher-files", remember: true, alt: true },
         { id: "themes", label: "Themes", command: "launcher-themes" }
     ]
 
@@ -70,7 +72,7 @@ Scope {
     // command, and text starting with ">" always is ("> ls -la"). Enter runs
     // it and shows its output in place of the results; Shift+Enter runs it
     // in the background and closes the launcher.
-    readonly property bool forcedCommand: provider.builtin && input.text.trim().startsWith(">")
+    readonly property bool forcedCommand: provider.builtin === true && input.text.trim().startsWith(">")
     readonly property string commandText: {
         if (!provider.builtin)
             return "";
@@ -215,6 +217,8 @@ Scope {
             Quickshell.execDetached(["launcher-rank", "add", storeFile(p), row.key]);
         if (p.builtin)
             launchApp(row.key);
+        else if (p.alt && (modifiers & Qt.ShiftModifier))
+            Quickshell.execDetached([p.command, "alt", row.key]);
         else
             Quickshell.execDetached([p.command, "run", row.key]);
     }
@@ -255,7 +259,7 @@ Scope {
 
     // Icon-theme name, path or "appid:<id>" -> image URL ("" if none).
     function iconSource(spec) {
-        if (!spec || spec.startsWith("colors:"))
+        if (!spec || spec.startsWith("colors:") || spec.startsWith("glyph:"))
             return "";
         if (spec.startsWith("appid:")) {
             const appId = spec.slice("appid:".length);

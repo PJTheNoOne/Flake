@@ -15,6 +15,27 @@ Rectangle {
     property var launcher
     readonly property string iconSpec: row.icon ?? ""
     readonly property bool isSwatch: iconSpec.startsWith("colors:")
+    readonly property bool isGlyph: iconSpec.startsWith("glyph:")
+
+    // "glyph:<kind>" icons: a Nerd Font (Material Design) glyph per file type,
+    // coloured from the theme. Codepoints from Nerd Fonts' glyphnames.json.
+    readonly property var glyphs: ({
+            folder: [0xF024B, Theme.blue],        // md-folder
+            image: [0xF021F, Theme.purple],       // md-file_image
+            video: [0xF022B, Theme.red],          // md-file_video
+            audio: [0xF0223, Theme.green],        // md-file_music
+            pdf: [0xF0226, Theme.red],            // md-file_pdf_box
+            archive: [0xF05C4, Theme.yellow],     // md-zip_box
+            code: [0xF022E, Theme.cyan],          // md-file_code
+            text: [0xF0219, Theme.fg],            // md-file_document
+            document: [0xF022C, Theme.blue],      // md-file_word
+            spreadsheet: [0xF021B, Theme.green],  // md-file_excel
+            presentation: [0xF0227, Theme.orange], // md-file_powerpoint
+            font: [0xF06D6, Theme.fg],            // md-format_font
+            model: [0xF01A7, Theme.orange],       // md-cube_outline
+            file: [0xF0214, Theme.muted]          // md-file
+        })
+    readonly property var glyph: isGlyph ? (glyphs[iconSpec.slice("glyph:".length)] ?? glyphs.file) : null
 
     width: parent.width
     height: launcher.rowHeight
@@ -36,6 +57,16 @@ Rectangle {
             source: resultRow.isSwatch ? "" : launcher.iconSource(resultRow.iconSpec)
             visible: status === Image.Ready
             asynchronous: true
+        }
+
+        // File rows: a type glyph
+        Text {
+            anchors.centerIn: parent
+            visible: resultRow.isGlyph
+            text: resultRow.glyph ? String.fromCodePoint(resultRow.glyph[0]) : ""
+            color: resultRow.glyph ? resultRow.glyph[1] : Theme.fg
+            font.family: "Symbols Nerd Font Mono"
+            font.pixelSize: 26
         }
 
         // Theme rows: four colour swatches
@@ -64,7 +95,7 @@ Rectangle {
         // No icon: first letter of the title
         Rectangle {
             anchors.fill: parent
-            visible: !icon.visible && !resultRow.isSwatch
+            visible: !icon.visible && !resultRow.isSwatch && !resultRow.isGlyph
             radius: 8
             color: Theme.bg1
 

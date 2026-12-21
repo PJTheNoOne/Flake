@@ -21,6 +21,13 @@ let
     text = builtins.readFile ./scripts/launcher-windows.sh;
   };
 
+  launcher-files = pkgs.writeShellApplication {
+    name = "launcher-files";
+    runtimeInputs = with pkgs; [ coreutils gawk gnused fd xdg-utils ];
+    inheritPath = true; # nautilus comes from the system profile
+    text = builtins.readFile ./scripts/launcher-files.sh;
+  };
+
   launcher-themes = pkgs.writeShellApplication {
     name = "launcher-themes";
     runtimeInputs = with pkgs; [ coreutils jq ];
@@ -36,6 +43,7 @@ in
       pkgs.quickshell
       launcher-rank
       launcher-windows
+      launcher-files
       launcher-themes
     ];
 

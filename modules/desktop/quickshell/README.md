@@ -15,6 +15,7 @@ modules/desktop/quickshell/
 └── scripts/                  # become commands on PATH: edits need a rebuild
     ├── launcher-rank.sh      # fzf matching + fre "recently used" ordering
     ├── launcher-windows.sh   # Windows tab provider
+    ├── launcher-files.sh     # Files tab provider
     └── launcher-themes.sh    # Themes tab provider
 ```
 
@@ -80,10 +81,38 @@ to delete a word and <kbd>Ctrl</kbd>+<kbd>A</kbd> to select all.
 | ----------- | -------------------------------------- | ------------------------------------------------------ | ----------------------------------- |
 | **Apps**    | Installed apps (`.desktop` entries, hidden ones skipped) | Most-used first (recent use counts more), then A–Z | Launches it; terminal apps open in ghostty |
 | **Windows** | niri's open windows, with app and workspace number | Most recently focused first; the window you're in is last | Focuses it                          |
+| **Files**   | Files and folders under `~`, with type icons (see below) | Recently opened first, then the newest files in the common folders | Opens it in its default app (folders in Nautilus); <kbd>Shift</kbd>+<kbd>Enter</kbd> shows it selected in Nautilus |
 | **Themes**  | Themes from `../theme-switcher/palettes.json`, shown as colour swatches | The current theme first | `theme-switch <theme>`              |
 
 Because the window you're in is listed last, <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> then
 <kbd>Enter</kbd> takes you back to the window you used before.
+
+## Files tab
+
+Reach it with <kbd>Tab</kbd> inside the launcher. There's no keybind; to add one, bind
+`qs ipc call launcher toggle files` in `config.kdl`.
+
+It searches everything under `~`, hidden files included, in three tiers:
+
+1. **Common folders:** `Desktop`, `Documents`, `Downloads`, `Music`, `Pictures`, `Videos`
+   and `nix` (the `common` list at the top of `scripts/launcher-files.sh`), newest first.
+2. **The rest of `~`**, minus hidden and gitignored paths.
+3. **Everything else:** hidden folders (`.config`, `.local`, `.var`, `.cache`…) and
+   gitignored paths such as `node_modules`.
+
+Matches are grouped by quality first: the **name** contains every word you typed, then
+the **path** does, then fzf's letters-in-order matches. Within each group a lower tier
+always comes first, so a weak match in Documents never beats a file actually named
+what you typed. Files and folders you've opened from the launcher count as tier 0.
+
+The list is rebuilt each time the tab opens (about 1 s for ~330,000 entries), so it's
+never stale. Results appear when it's done.
+
+Icons are Nerd Font glyphs coloured from the theme: folder (blue), image (purple),
+video and PDF (red), audio (green), archive (yellow), code (cyan), text and fonts
+(foreground), documents (blue), spreadsheets (green), presentations and 3D models
+(orange), anything else (muted). The extension → type table is `kind()` in
+`scripts/launcher-files.sh`; the glyphs and colours are `glyphs` in `config/ResultRow.qml`.
 
 ## Shortcuts
 
