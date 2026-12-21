@@ -45,11 +45,45 @@ Scope {
     //   #3  below, slot 1
     readonly property int rowHeight: 48
     readonly property int rowsPerSide: 6
-    readonly property var shownRows: rows.slice(0, 2 * rowsPerSide)
+    readonly property var shownRows: {
+        if (showingOutput)
+            return [];
+        if (commandText && (forcedCommand || rows.length === 0))
+            return [commandRow];
+        return rows.slice(0, 2 * rowsPerSide);
+    }
     readonly property var belowRows: shownRows.filter((row, rank) => rank % 2 === 0)
     readonly property var aboveRows: shownRows.filter((row, rank) => rank % 2 === 1)
     // Rank (index into shownRows) of the selected row.
     property int selected: 0
+
+    // ---- shell commands ----
+    // On the Apps tab, text that matches no app is offered as a shell
+    // command, and text starting with ">" always is ("> ls -la"). Enter runs
+    // it and shows its output in place of the results; Shift+Enter runs it
+    // in the background and closes the launcher.
+    readonly property bool forcedCommand: provider.builtin && input.text.trim().startsWith(">")
+    readonly property string commandText: {
+        if (!provider.builtin)
+            return "";
+        const text = input.text.trim();
+        return text.startsWith(">") ? text.slice(1).trim() : text;
+    }
+    readonly property var commandRow: ({
+            key: commandText,
+            icon: "appid:com.mitchellh.ghostty",
+            title: commandText,
+            subtitle: "Run in shell · Enter shows output · Shift+Enter runs in background",
+            isCommand: true
+        })
+
+    // The last command run with Enter, and its output (stdout and stderr).
+    property bool showingOutput: false
+    property string outputCommand: ""
+    property string outputText: ""
+    property bool outputRunning: false
+    property int outputExitCode: 0
+    readonly property int maxOutputChars: 100000
 
     // Lists are rebuilt on every open, so they live in the runtime dir;
     // usage history must survive reboots, so it lives in the state dir.
@@ -136,6 +170,8 @@ Scope {
     // Typing faster than launcher-rank answers queues one more run, so the
     // last keystroke always gets filtered.
     function refilter() {
+        if (forcedCommand)
+            return; // "> command": no app search
         if (filterProc.running)
             filterProc.stale = true;
         else
@@ -156,9 +192,13 @@ Scope {
 
     // ---- acting on a row -------------------------------------------------------
 
-    function activate(row) {
+    function activate(row, modifiers) {
         if (!row)
             return;
+        if (row.isCommand) {
+            runCommand(row.key, modifiers & Qt.ShiftModifier);
+            return;
+        }
         const p = provider;
         close();
         if (p.remember)
@@ -177,6 +217,30 @@ Scope {
             Quickshell.execDetached(["ghostty", "-e", ...entry.command]);
         else
             entry.execute();
+    }
+
+    // Run `command` with the user's shell. In the background it outlives
+    // Quickshell; otherwise its output streams into the launcher, and it is
+    // stopped by the next command or a Quickshell reload.
+    function runCommand(command, background) {
+        if (!command)
+            return;
+        const shell = Quickshell.env("SHELL") || "bash";
+        if (background) {
+            Quickshell.execDetached([shell, "-c", command]);
+            close();
+            return;
+        }
+        commandProc.running = false;
+        outputCommand = command;
+        outputText = "";
+        outputExitCode = 0;
+        outputRunning = true;
+        showingOutput = true;
+        // The outer sh sends the inner shell's stderr to stdout, so both
+        // arrive in order.
+        commandProc.command = ["sh", "-c", 'exec "$0" -c "$1" 2>&1', shell, command];
+        commandProc.running = true;
     }
 
     // Icon-theme name, path or "appid:<id>" -> image URL ("" if none).
@@ -221,8 +285,10 @@ Scope {
         const ctrl = event.modifiers & Qt.ControlModifier;
         if (event.key === Qt.Key_Escape)
             close();
+        else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && ctrl)
+            runCommand(input.text.trim().replace(/^>\s*/, ""), event.modifiers & Qt.ShiftModifier);
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-            activate(shownRows[selected]);
+            activate(shownRows[selected], event.modifiers);
         else if (event.key === Qt.Key_Down || (ctrl && (event.key === Qt.Key_N || event.key === Qt.Key_J)))
             move(1);
         else if (event.key === Qt.Key_Up || (ctrl && (event.key === Qt.Key_P || event.key === Qt.Key_K)))
@@ -240,7 +306,7 @@ Scope {
         event.accepted = true;
     }
 
-    onRowsChanged: selected = 0
+    onShownRowsChanged: selected = 0
 
     // ---- processes and files ---------------------------------------------------------
 
@@ -288,6 +354,22 @@ Scope {
                 stale = false;
                 root.startFilter();
             }
+        }
+    }
+
+    // A shell command run with Enter; its output streams into outputText.
+    Process {
+        id: commandProc
+
+        stdout: SplitParser {
+            onRead: line => {
+                const text = root.outputText + line + "\n";
+                root.outputText = text.length > root.maxOutputChars ? text.slice(-root.maxOutputChars) : text;
+            }
+        }
+        onExited: (exitCode, exitStatus) => {
+            root.outputRunning = false;
+            root.outputExitCode = exitCode;
         }
     }
 
@@ -413,7 +495,10 @@ Scope {
                 font.pixelSize: 16
                 clip: true
 
-                onTextChanged: root.refilter()
+                onTextChanged: {
+                    root.showingOutput = false; // editing goes back to results
+                    root.refilter();
+                }
                 Keys.onPressed: event => root.handleKey(event)
 
                 Text {
@@ -487,8 +572,59 @@ Scope {
                 }
             }
 
+            // Output of the last shell command, in place of the results
+            Column {
+                visible: root.showingOutput
+                width: parent.width
+                spacing: 6
+
+                Text {
+                    width: parent.width
+                    leftPadding: 8
+                    rightPadding: 8
+                    elide: Text.ElideRight
+                    text: (root.outputRunning ? "running…" : root.outputExitCode === 0 ? "done" : `exit ${root.outputExitCode}`)
+                        + "  $ " + root.outputCommand
+                    color: !root.outputRunning && root.outputExitCode !== 0 ? Theme.red : Theme.muted
+                    font.family: Theme.font
+                    font.pixelSize: 12
+                }
+
+                Flickable {
+                    id: outputScroll
+
+                    width: parent.width
+                    height: Math.min(outputView.implicitHeight, root.rowsPerSide * root.rowHeight)
+                    contentHeight: outputView.implicitHeight
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    TextEdit {
+                        id: outputView
+
+                        width: outputScroll.width
+                        leftPadding: 8
+                        rightPadding: 8
+                        readOnly: true
+                        selectByMouse: true
+                        activeFocusOnPress: false // keep typing in the search bar
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.WrapAnywhere
+                        text: root.outputText || (root.outputRunning ? "" : "(no output)")
+                        color: root.outputText ? Theme.fg : Theme.muted
+                        selectionColor: Theme.bg2
+                        selectedTextColor: Theme.fg
+                        font.family: "monospace"
+                        font.pixelSize: 13
+
+                        // Follow the end of the output as it arrives.
+                        onTextChanged: outputScroll.contentY = Math.max(0, implicitHeight - outputScroll.height)
+                    }
+                }
+            }
+
             Text {
-                visible: root.shownRows.length === 0
+                visible: root.shownRows.length === 0 && !root.showingOutput
                 text: input.text ? "No matches" : "Nothing here"
                 color: Theme.muted
                 font.family: Theme.font

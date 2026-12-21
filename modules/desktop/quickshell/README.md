@@ -55,6 +55,8 @@ to narrow the list. The tabs sit at the right end of the search bar.
 | ------------------------------------------------------------------------------------- | --------------------------------- |
 | typing                                                                                | Filter the list                   |
 | <kbd>Enter</kbd>                                                                      | Pick the selected row             |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd>                                                     | On a "Run in shell" row: run it in the background and close |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd>                                                      | Run the search text as a shell command, from any tab (add <kbd>Shift</kbd> for background) |
 | <kbd>Esc</kbd>                                                                        | Close                             |
 | <kbd>↓</kbd> / <kbd>Ctrl</kbd>+<kbd>J</kbd> / <kbd>Ctrl</kbd>+<kbd>N</kbd>            | Select the row below on screen    |
 | <kbd>↑</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>Ctrl</kbd>+<kbd>P</kbd>            | Select the row above on screen    |
@@ -81,6 +83,28 @@ to delete a word and <kbd>Ctrl</kbd>+<kbd>A</kbd> to select all.
 
 Because the window you're in is listed last, <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> then
 <kbd>Enter</kbd> takes you back to the window you used before.
+
+## Running shell commands
+
+On the **Apps** tab, text that matches no app becomes a single **Run in shell**
+row. Fuzzy matching finds *something* for most short words (`ls` matches lots of apps),
+so you can also start the text with `>` to skip the app search: `> ls -la ~`.
+<kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs the text as a command from any tab.
+
+- <kbd>Enter</kbd> runs it and keeps the launcher open. Its output (stdout and stderr,
+  in order) replaces the results, under a header that shows `running…`, `done` or
+  `exit N` in red. The output follows new lines as they arrive, scrolls, and can be
+  selected with the mouse to copy. Press <kbd>Enter</kbd> again to rerun. Editing the
+  text goes back to results.
+- <kbd>Shift</kbd>+<kbd>Enter</kbd> runs it in the background with no output and closes
+  the launcher. Use this for anything long-running or graphical.
+
+Commands run as `$SHELL -c "<text>"` with Quickshell's environment (your session's PATH).
+That's a non-interactive shell, so your aliases and shell functions aren't available.
+A command run with <kbd>Enter</kbd> belongs to Quickshell. Running another command,
+or a Quickshell reload (which happens when you save a QML file), stops it.
+Commands run with <kbd>Shift</kbd>+<kbd>Enter</kbd> are independent. Only the last
+100 000 characters of output are kept.
 
 ## Searching
 
