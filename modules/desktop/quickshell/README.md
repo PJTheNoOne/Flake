@@ -9,6 +9,7 @@ modules/desktop/quickshell/
 ├── config/                   # QML, linked live: saving reloads it, no rebuild needed
 │   ├── shell.qml             # entry point: lists every shell surface
 │   ├── Launcher.qml          # the launcher window, tabs, keys, IPC
+│   ├── ResultRow.qml         # one result row (icon, title, subtitle)
 │   └── Theme.qml             # colours, read live from the theme switcher
 └── scripts/                  # become commands on PATH: edits need a rebuild
     ├── launcher-rank.sh      # fzf matching + fre "recently used" ordering
@@ -30,6 +31,24 @@ the key switches to its tab. If it's already on that tab, the key closes the lau
 The launcher opens on the monitor niri has focused. The binds live in
 `../niri/config.kdl`.
 
+## Layout
+
+The search bar sits at the exact centre of the screen and never moves. Results
+fan out from it, alternating below and above, with the best match nearest the bar:
+
+```
+  #6
+  #4
+  #2
+[ search…               Apps  Windows  Themes ]
+  #1   ← selected when the list changes
+  #3
+  #5
+```
+
+Up to 6 results show on each side (12 in total). There's no scrolling: type more
+to narrow the list. The tabs sit at the right end of the search bar.
+
 ## Keys inside the launcher
 
 | Key                                                                                   | Does                              |
@@ -37,13 +56,17 @@ The launcher opens on the monitor niri has focused. The binds live in
 | typing                                                                                | Filter the list                   |
 | <kbd>Enter</kbd>                                                                      | Pick the selected row             |
 | <kbd>Esc</kbd>                                                                        | Close                             |
-| <kbd>↓</kbd> / <kbd>Ctrl</kbd>+<kbd>J</kbd> / <kbd>Ctrl</kbd>+<kbd>N</kbd>            | Next row (wraps around)           |
-| <kbd>↑</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>Ctrl</kbd>+<kbd>P</kbd>            | Previous row (wraps around)       |
-| <kbd>Page Down</kbd> / <kbd>Page Up</kbd>                                             | Jump 8 rows                       |
+| <kbd>↓</kbd> / <kbd>Ctrl</kbd>+<kbd>J</kbd> / <kbd>Ctrl</kbd>+<kbd>N</kbd>            | Select the row below on screen    |
+| <kbd>↑</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd> / <kbd>Ctrl</kbd>+<kbd>P</kbd>            | Select the row above on screen    |
+| <kbd>Page Down</kbd> / <kbd>Page Up</kbd>                                             | Jump to the bottom / top row      |
 | <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd>                                      | Next / previous tab (keeps the search text) |
 | mouse: hover / click                                                                  | Select / pick a row               |
 | mouse: click a tab                                                                    | Switch to that tab                |
 | mouse: click outside the box                                                          | Close                             |
+
+Movement follows the screen, not the ranking. From #1, <kbd>↑</kbd> crosses the
+bar to #2 and <kbd>↓</kbd> goes to #3. Movement stops at the top and bottom rows
+rather than wrapping.
 
 Normal text-field keys also work, such as <kbd>Ctrl</kbd>+<kbd>Backspace</kbd>
 to delete a word and <kbd>Ctrl</kbd>+<kbd>A</kbd> to select all.
@@ -145,6 +168,7 @@ qs ipc show                         # list everything callable
 
 ## Known limits
 
+- Only the top 12 results are shown (6 per side), with no scrolling.
 - No highlighting of the matched letters (`fzf --filter` doesn't report match positions).
 - The Windows and Themes tabs don't remember usage. Their natural order is more useful.
 - An app's extra actions (such as "New Private Window") aren't listed.

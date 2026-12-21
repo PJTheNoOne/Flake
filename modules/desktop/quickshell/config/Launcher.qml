@@ -32,11 +32,24 @@ Scope {
     property bool isOpen: false
     property int providerIndex: 0
     readonly property var provider: providers[providerIndex]
-    // Rows currently shown: [{ key, icon, title, subtitle }], best first.
+    // Rows from launcher-rank: [{ key, icon, title, subtitle }], best first.
     property var rows: []
 
+    // The search bar sits at the centre of the screen and results fan out
+    // from it: rank 0, 2, 4… below, rank 1, 3, 5… above, best nearest the bar.
+    //
+    //   #4  above, slot 1
+    //   #2  above, slot 0
+    //   [ search ]
+    //   #1  below, slot 0
+    //   #3  below, slot 1
     readonly property int rowHeight: 48
-    readonly property int maxRows: 8
+    readonly property int rowsPerSide: 6
+    readonly property var shownRows: rows.slice(0, 2 * rowsPerSide)
+    readonly property var belowRows: shownRows.filter((row, rank) => rank % 2 === 0)
+    readonly property var aboveRows: shownRows.filter((row, rank) => rank % 2 === 1)
+    // Rank (index into shownRows) of the selected row.
+    property int selected: 0
 
     // Lists are rebuilt on every open, so they live in the runtime dir;
     // usage history must survive reboots, so it lives in the state dir.
@@ -181,12 +194,27 @@ Scope {
 
     // ---- keyboard ------------------------------------------------------------------
 
-    function move(delta, wrap) {
-        const count = list.count;
-        if (count === 0)
-            return;
-        const next = list.currentIndex + delta;
-        list.currentIndex = wrap ? (next + count) % count : Math.max(0, Math.min(count - 1, next));
+    // Movement is by screen position, not rank. A row's position counts down
+    // the screen from the bar: below slot n is at n, above slot n at -(n + 1).
+    // So rank r sits at r / 2 if r is even and -(r + 1) / 2 if r is odd.
+    function positionOf(rank) {
+        return rank % 2 === 0 ? rank / 2 : -(rank + 1) / 2;
+    }
+    function rankAt(position) {
+        return position >= 0 ? 2 * position : -2 * position - 1;
+    }
+
+    // Move the selection `delta` rows down the screen (negative: up),
+    // stopping at the last row on that side.
+    function move(delta) {
+        let position = positionOf(selected);
+        const step = Math.sign(delta);
+        for (let i = 0; i < Math.abs(delta); i++) {
+            if (rankAt(position + step) >= shownRows.length)
+                break;
+            position += step;
+        }
+        selected = rankAt(position);
     }
 
     function handleKey(event) {
@@ -194,15 +222,15 @@ Scope {
         if (event.key === Qt.Key_Escape)
             close();
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-            activate(rows[list.currentIndex]);
+            activate(shownRows[selected]);
         else if (event.key === Qt.Key_Down || (ctrl && (event.key === Qt.Key_N || event.key === Qt.Key_J)))
-            move(1, true);
+            move(1);
         else if (event.key === Qt.Key_Up || (ctrl && (event.key === Qt.Key_P || event.key === Qt.Key_K)))
-            move(-1, true);
+            move(-1);
         else if (event.key === Qt.Key_PageDown)
-            move(maxRows, false);
+            move(2 * rowsPerSide);
         else if (event.key === Qt.Key_PageUp)
-            move(-maxRows, false);
+            move(-2 * rowsPerSide);
         else if (event.key === Qt.Key_Tab)
             switchTo(providerIndex + 1);
         else if (event.key === Qt.Key_Backtab)
@@ -212,7 +240,7 @@ Scope {
         event.accepted = true;
     }
 
-    onRowsChanged: list.currentIndex = 0
+    onRowsChanged: selected = 0
 
     // ---- processes and files ---------------------------------------------------------
 
@@ -313,13 +341,18 @@ Scope {
             onClicked: root.close()
         }
 
+        // Background: grows up and down with the results around the bar.
         Rectangle {
             id: box
 
-            width: 640
-            height: content.implicitHeight + 2 * content.anchors.margins
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height * 0.2
+            readonly property int padding: 12
+
+            anchors.left: search.left
+            anchors.right: search.right
+            anchors.leftMargin: -padding
+            anchors.rightMargin: -padding
+            y: above.y - padding
+            height: below.y + below.height + padding - y
             radius: 12
             color: Theme.bg
             border.color: Theme.accent
@@ -329,213 +362,138 @@ Scope {
             MouseArea {
                 anchors.fill: parent
             }
+        }
 
-            Column {
-                id: content
+        // Even ranks above the bar. Listed bottom-up, so #2 is nearest.
+        Column {
+            id: above
 
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 8
+            width: search.width
+            anchors.horizontalCenter: search.horizontalCenter
+            anchors.bottom: search.top
+            anchors.bottomMargin: root.aboveRows.length ? 8 : 0
+            spacing: 0
 
-                // Provider tabs
-                Row {
-                    spacing: 4
+            Repeater {
+                model: root.aboveRows.slice().reverse()
 
-                    Repeater {
-                        model: root.providers
-
-                        Rectangle {
-                            id: tab
-
-                            required property var modelData
-                            required property int index
-                            readonly property bool current: index === root.providerIndex
-
-                            width: tabLabel.implicitWidth + 20
-                            height: tabLabel.implicitHeight + 8
-                            radius: 6
-                            color: current ? Theme.bg2 : "transparent"
-
-                            Text {
-                                id: tabLabel
-                                anchors.centerIn: parent
-                                text: tab.modelData.label
-                                color: tab.current ? Theme.accent : Theme.muted
-                                font.family: Theme.font
-                                font.pixelSize: 13
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                onClicked: root.switchTo(tab.index)
-                            }
-                        }
-                    }
+                // Display index 0 is the farthest row from the bar.
+                ResultRow {
+                    launcher: root
+                    rank: 2 * (root.aboveRows.length - 1 - index) + 1
                 }
+            }
+        }
 
-                // Search field
-                Rectangle {
-                    width: parent.width
-                    height: 40
-                    radius: 8
-                    color: Theme.bg1
+        // Search bar, pinned to the centre of the screen.
+        Rectangle {
+            id: search
 
-                    TextInput {
-                        id: input
+            width: 640
+            height: 44
+            anchors.centerIn: parent
+            radius: 8
+            color: Theme.bg1
 
-                        anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        verticalAlignment: TextInput.AlignVCenter
-                        focus: true
-                        color: Theme.fg
-                        selectionColor: Theme.bg2
-                        selectedTextColor: Theme.fg
-                        font.family: Theme.font
-                        font.pixelSize: 16
-                        clip: true
+            TextInput {
+                id: input
 
-                        onTextChanged: root.refilter()
-                        Keys.onPressed: event => root.handleKey(event)
+                anchors.left: parent.left
+                anchors.right: tabs.left
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.leftMargin: 12
+                anchors.rightMargin: 8
+                verticalAlignment: TextInput.AlignVCenter
+                focus: true
+                color: Theme.fg
+                selectionColor: Theme.bg2
+                selectedTextColor: Theme.fg
+                font.family: Theme.font
+                font.pixelSize: 16
+                clip: true
 
-                        Text {
-                            anchors.fill: parent
-                            verticalAlignment: Text.AlignVCenter
-                            visible: !input.text
-                            text: `Search ${root.provider.label.toLowerCase()}…`
-                            color: Theme.muted
-                            font: input.font
-                        }
-                    }
+                onTextChanged: root.refilter()
+                Keys.onPressed: event => root.handleKey(event)
+
+                Text {
+                    anchors.fill: parent
+                    verticalAlignment: Text.AlignVCenter
+                    visible: !input.text
+                    text: `Search ${root.provider.label.toLowerCase()}…`
+                    color: Theme.muted
+                    font: input.font
                 }
+            }
 
-                ListView {
-                    id: list
+            // Provider tabs, at the right end of the bar
+            Row {
+                id: tabs
 
-                    width: parent.width
-                    height: Math.min(count, root.maxRows) * root.rowHeight
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    highlightMoveDuration: 0
-                    model: root.rows
+                anchors.right: parent.right
+                anchors.rightMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
 
-                    delegate: Rectangle {
-                        id: row
+                Repeater {
+                    model: root.providers
+
+                    Rectangle {
+                        id: tab
 
                         required property var modelData
                         required property int index
-                        readonly property string iconSpec: modelData.icon ?? ""
-                        readonly property bool isSwatch: iconSpec.startsWith("colors:")
+                        readonly property bool current: index === root.providerIndex
 
-                        width: ListView.view.width
-                        height: root.rowHeight
-                        radius: 8
-                        color: ListView.isCurrentItem ? Theme.bg2 : "transparent"
+                        width: tabLabel.implicitWidth + 16
+                        height: 30
+                        radius: 6
+                        color: current ? Theme.bg2 : "transparent"
 
-                        Item {
-                            id: iconBox
-
-                            width: 32
-                            height: 32
-                            anchors.left: parent.left
-                            anchors.leftMargin: 8
-                            anchors.verticalCenter: parent.verticalCenter
-
-                            IconImage {
-                                id: icon
-                                anchors.fill: parent
-                                source: row.isSwatch ? "" : root.iconSource(row.iconSpec)
-                                visible: status === Image.Ready
-                                asynchronous: true
-                            }
-
-                            // Theme rows: four colour swatches
-                            ClippingRectangle {
-                                anchors.fill: parent
-                                visible: row.isSwatch
-                                radius: 8
-                                color: "transparent"
-
-                                Grid {
-                                    columns: 2
-
-                                    Repeater {
-                                        model: row.isSwatch ? row.iconSpec.slice("colors:".length).split(",") : []
-
-                                        Rectangle {
-                                            required property string modelData
-                                            width: 16
-                                            height: 16
-                                            color: modelData
-                                        }
-                                    }
-                                }
-                            }
-
-                            // No icon: first letter of the title
-                            Rectangle {
-                                anchors.fill: parent
-                                visible: !icon.visible && !row.isSwatch
-                                radius: 8
-                                color: Theme.bg1
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: (row.modelData.title ?? "?").charAt(0).toUpperCase()
-                                    color: Theme.accent
-                                    font.family: Theme.font
-                                    font.pixelSize: 16
-                                    font.bold: true
-                                }
-                            }
-                        }
-
-                        Column {
-                            anchors.left: iconBox.right
-                            anchors.leftMargin: 12
-                            anchors.right: parent.right
-                            anchors.rightMargin: 12
-                            anchors.verticalCenter: parent.verticalCenter
-
-                            Text {
-                                width: parent.width
-                                text: row.modelData.title ?? ""
-                                color: Theme.fg
-                                elide: Text.ElideRight
-                                font.family: Theme.font
-                                font.pixelSize: 15
-                            }
-
-                            Text {
-                                width: parent.width
-                                visible: text !== ""
-                                text: row.modelData.subtitle ?? ""
-                                color: Theme.muted
-                                elide: Text.ElideRight
-                                font.family: Theme.font
-                                font.pixelSize: 12
-                            }
+                        Text {
+                            id: tabLabel
+                            anchors.centerIn: parent
+                            text: tab.modelData.label
+                            color: tab.current ? Theme.accent : Theme.muted
+                            font.family: Theme.font
+                            font.pixelSize: 13
                         }
 
                         MouseArea {
                             anchors.fill: parent
-                            hoverEnabled: true
-                            // Select on pointer movement, not on entry, so rows
-                            // scrolling under a still pointer do not steal it.
-                            onPositionChanged: list.currentIndex = row.index
-                            onClicked: root.activate(row.modelData)
+                            onClicked: root.switchTo(tab.index)
                         }
                     }
                 }
+            }
+        }
 
-                Text {
-                    visible: list.count === 0
-                    text: input.text ? "No matches" : "Nothing here"
-                    color: Theme.muted
-                    font.family: Theme.font
-                    font.pixelSize: 13
-                    leftPadding: 8
+        // Odd ranks below the bar, top-down, so #1 is nearest.
+        Column {
+            id: below
+
+            width: search.width
+            anchors.horizontalCenter: search.horizontalCenter
+            anchors.top: search.bottom
+            anchors.topMargin: 8
+            spacing: 0
+
+            Repeater {
+                model: root.belowRows
+
+                ResultRow {
+                    launcher: root
+                    rank: 2 * index
                 }
+            }
+
+            Text {
+                visible: root.shownRows.length === 0
+                text: input.text ? "No matches" : "Nothing here"
+                color: Theme.muted
+                font.family: Theme.font
+                font.pixelSize: 13
+                leftPadding: 8
             }
         }
     }
