@@ -323,6 +323,15 @@ window-rule {
     open-floating true
 }
 
+// GIMP's action search (the "/" key) opens as a toplevel with no parent,
+// so niri tiles it. Float it instead.
+window-rule {
+    match app-id="^gimp" title="^Search Actions$"
+    open-floating true
+    default-column-width { proportion 0.4; }
+    default-window-height { proportion 0.6; }
+}
+
 // Example: block out two password managers from screen capture.
 // (This example rule is commented out with a "/-" in front.)
 /-window-rule {
