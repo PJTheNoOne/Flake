@@ -111,7 +111,10 @@ Rectangle {
         hoverEnabled: true
         // Select on pointer movement, not on entry, so rows moving under
         // a still pointer while you type do not steal the selection.
-        onPositionChanged: launcher.selected = resultRow.rank
+        onPositionChanged: mouse => {
+            if (launcher.pointerMoved(mapToItem(null, mouse.x, mouse.y)))
+                launcher.selected = resultRow.rank;
+        }
         onClicked: mouse => launcher.activate(resultRow.row, mouse.modifiers)
     }
 }

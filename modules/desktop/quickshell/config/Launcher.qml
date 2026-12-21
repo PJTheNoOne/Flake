@@ -14,6 +14,7 @@
 // all the matching and ordering. Apps are the one built-in provider, listed
 // from Quickshell's own desktop-entry index rather than a script.
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -56,6 +57,13 @@ Scope {
     readonly property var aboveRows: shownRows.filter((row, rank) => rank % 2 === 1)
     // Rank (index into shownRows) of the selected row.
     property int selected: 0
+
+    // Box background: a picture, blurred, under a wash of the theme's
+    // background colour, all partly transparent so the desktop shows through.
+    readonly property url backgroundImage: Qt.resolvedUrl("assets/launcher-background.png")
+    readonly property real backgroundBlur: 0.4     // 0 = sharp, 1 = strongest
+    readonly property real backgroundTint: 0.45    // theme colour over the picture: 0 = none, 1 = solid
+    readonly property real backgroundOpacity: 0.6  // the whole background: 0 = invisible, 1 = opaque
 
     // ---- shell commands ----
     // On the Apps tab, text that matches no app is offered as a shell
@@ -121,6 +129,8 @@ Scope {
         switchTo(i);
         // Show on the output niri has focused; outputProc sets isOpen.
         outputProc.running = true;
+        pointerArmed = false;
+        pointerStart = Qt.point(-1, -1);
     }
 
     function close() {
@@ -306,6 +316,26 @@ Scope {
         event.accepted = true;
     }
 
+    // ---- mouse -----------------------------------------------------------------------
+
+    // Hover only selects once the pointer has really moved since opening,
+    // so a pointer that happens to sit over the box doesn't pick a row.
+    property bool pointerArmed: false
+    property point pointerStart: Qt.point(-1, -1)
+
+    function pointerMoved(windowPos) {
+        if (pointerArmed)
+            return true;
+        if (pointerStart.x < 0) {             // first event after opening: just remember it
+            pointerStart = windowPos;
+            return false;
+        }
+        const dx = windowPos.x - pointerStart.x, dy = windowPos.y - pointerStart.y;
+        pointerArmed = dx * dx + dy * dy > 16; // moved more than 4px
+        return pointerArmed;
+    }
+
+
     onShownRowsChanged: selected = 0
 
     // ---- processes and files ---------------------------------------------------------
@@ -436,13 +466,53 @@ Scope {
             y: above.y - padding
             height: below.y + below.height + padding - y
             radius: 12
-            color: Theme.bg
-            border.color: Theme.accent
-            border.width: 2
+            color: "transparent"
+
+            // Blurred picture, see-through so the desktop shows behind it
+            ClippingRectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                color: "transparent"
+                opacity: root.backgroundOpacity
+
+                Image {
+                    id: backgroundImage
+                    anchors.fill: parent
+                    source: root.backgroundImage
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize.width: 1200 // the file is 3000px wide; no need to decode it all
+                    visible: false // drawn through the blur below
+                }
+
+                MultiEffect {
+                    anchors.fill: parent
+                    source: backgroundImage
+                    blurEnabled: true
+                    blur: root.backgroundBlur
+                    blurMax: 32
+                    autoPaddingEnabled: false // keep the blur inside the box's edges
+                }
+
+                // Theme-coloured wash over the picture, so text stays readable
+                Rectangle {
+                    anchors.fill: parent
+                    color: Theme.bg
+                    opacity: root.backgroundTint
+                }
+            }
 
             // Clicks inside the box must not reach the close-on-click area.
             MouseArea {
                 anchors.fill: parent
+            }
+
+            // Border, drawn over the picture
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                color: "transparent"
+                border.color: Theme.accent
+                border.width: 2
             }
         }
 
@@ -471,7 +541,7 @@ Scope {
         Rectangle {
             id: search
 
-            width: 640
+            width: parent.width * 0.50
             height: 44
             anchors.centerIn: parent
             radius: 8

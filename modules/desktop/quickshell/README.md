@@ -135,6 +135,12 @@ The launcher follows the theme switcher with no extra step. `Theme.qml` reads
 `~/.local/state/theme-switcher/current`. It re-reads both every time the launcher opens.
 The font is Protomolecule, the same as waybar.
 
+The box's background is `config/assets/launcher-background.png`, blurred, under a wash
+of the theme's background colour, and partly transparent so the desktop shows through.
+Replace the file to change the picture. The blur, wash and transparency strengths are
+`backgroundBlur`, `backgroundTint` and `backgroundOpacity` near the top of `Launcher.qml`.
+Like any QML edit, changes show the next time the launcher opens.
+
 ## Adding a tab
 
 A tab is a **provider**: any command with two subcommands.
