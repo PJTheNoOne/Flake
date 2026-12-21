@@ -28,6 +28,7 @@ Singleton {
             bg2: "#292e42",
             fg: "#c0caf5",
             muted: "#565f89",
+            red: "#f7768e",
             cyan: "#7dcfff",
             accent: "#7aa2f7"
         })
@@ -38,6 +39,7 @@ Singleton {
     readonly property color bg2: colors.bg2
     readonly property color fg: colors.fg
     readonly property color muted: colors.muted
+    readonly property color red: colors.red
     readonly property color match: colors.cyan
     readonly property color accent: colors.accent
 

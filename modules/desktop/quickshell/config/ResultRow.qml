@@ -112,6 +112,6 @@ Rectangle {
         // Select on pointer movement, not on entry, so rows moving under
         // a still pointer while you type do not steal the selection.
         onPositionChanged: launcher.selected = resultRow.rank
-        onClicked: launcher.activate(resultRow.row)
+        onClicked: mouse => launcher.activate(resultRow.row, mouse.modifiers)
     }
 }
