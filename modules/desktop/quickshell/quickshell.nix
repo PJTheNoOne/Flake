@@ -1,5 +1,5 @@
 # Quickshell: the desktop shell, written in QML. For now it is the launcher
-# (apps, windows and themes; see config/Launcher.qml).
+# (apps, windows, files, themes and power; see config/Launcher.qml).
 #
 # config/ is linked "live" (out of store) into ~/.config/quickshell, and
 # Quickshell reloads QML as you save it, so edits apply without a rebuild.
@@ -34,6 +34,13 @@ let
     inheritPath = true; # theme-switch comes from the Home Manager profile
     text = builtins.readFile ./scripts/launcher-themes.sh;
   };
+
+  launcher-power = pkgs.writeShellApplication {
+    name = "launcher-power";
+    runtimeInputs = with pkgs; [ gawk ];
+    inheritPath = true; # systemctl, busctl, hyprlock and niri from the system
+    text = builtins.readFile ./scripts/launcher-power.sh;
+  };
 in
 {
   imports = [ ./shortcuts.nix ]; # extra Apps-tab entries (web apps, commands)
@@ -45,6 +52,7 @@ in
       launcher-windows
       launcher-files
       launcher-themes
+      launcher-power
     ];
 
     xdg.configFile."quickshell".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nix/modules/desktop/quickshell/config";

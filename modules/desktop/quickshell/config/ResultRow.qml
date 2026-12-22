@@ -17,8 +17,8 @@ Rectangle {
     readonly property bool isSwatch: iconSpec.startsWith("colors:")
     readonly property bool isGlyph: iconSpec.startsWith("glyph:")
 
-    // "glyph:<kind>" icons: a Nerd Font (Material Design) glyph per file type,
-    // coloured from the theme. Codepoints from Nerd Fonts' glyphnames.json.
+    // "glyph:<kind>" icons: a Nerd Font (Material Design) glyph per file type or
+    // power action, coloured from the theme. Codepoints from Nerd Fonts' glyphnames.json.
     readonly property var glyphs: ({
             folder: [0xF024B, Theme.blue],        // md-folder
             image: [0xF021F, Theme.purple],       // md-file_image
@@ -33,7 +33,15 @@ Rectangle {
             presentation: [0xF0227, Theme.orange], // md-file_powerpoint
             font: [0xF06D6, Theme.fg],            // md-format_font
             model: [0xF01A7, Theme.orange],       // md-cube_outline
-            file: [0xF0214, Theme.muted]          // md-file
+            file: [0xF0214, Theme.muted],         // md-file
+            // Power tab
+            lock: [0xF033E, Theme.blue],          // md-lock
+            sleep: [0xF04B2, Theme.purple],       // md-sleep
+            hibernate: [0xF0717, Theme.cyan],     // md-snowflake
+            logout: [0xF0343, Theme.yellow],      // md-logout
+            reboot: [0xF0709, Theme.orange],      // md-restart
+            firmware: [0xF0493, Theme.muted],     // md-cog
+            power: [0xF0425, Theme.red]           // md-power
         })
     readonly property var glyph: isGlyph ? (glyphs[iconSpec.slice("glyph:".length)] ?? glyphs.file) : null
 

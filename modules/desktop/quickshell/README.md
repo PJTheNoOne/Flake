@@ -10,13 +10,15 @@ modules/desktop/quickshell/
 ├── config/                   # QML, linked live: saving reloads it, no rebuild needed
 │   ├── shell.qml             # entry point: lists every shell surface
 │   ├── Launcher.qml          # the launcher window, tabs, keys, IPC
+│   ├── ProviderJobs.qml      # one tab's list building and ranking
 │   ├── ResultRow.qml         # one result row (icon, title, subtitle)
 │   └── Theme.qml             # colours, read live from the theme switcher
 └── scripts/                  # become commands on PATH: edits need a rebuild
     ├── launcher-rank.sh      # fzf matching + fre "recently used" ordering
     ├── launcher-windows.sh   # Windows tab provider
     ├── launcher-files.sh     # Files tab provider
-    └── launcher-themes.sh    # Themes tab provider
+    ├── launcher-themes.sh    # Themes tab provider
+    └── launcher-power.sh     # Power tab provider
 ```
 
 ## Opening it
@@ -26,6 +28,7 @@ modules/desktop/quickshell/
 | <kbd>Mod</kbd>+<kbd>D</kbd>                     | Open the **Apps** tab                  |
 | <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>    | Open the **Windows** tab               |
 | `theme-switch-menu`                             | Open the **Themes** tab (no key bound) |
+| `qs ipc call launcher toggle power`             | Open the **Power** tab (no key bound)  |
 
 A key opens its tab if the launcher is closed. If the launcher is open on another tab,
 the key switches to its tab. If it's already on that tab, the key closes the launcher.
@@ -83,6 +86,7 @@ to delete a word and <kbd>Ctrl</kbd>+<kbd>A</kbd> to select all.
 | **Windows** | niri's open windows, with app and workspace number | Most recently focused first; the window you're in is last | Focuses it                          |
 | **Files**   | Files and folders under `~`, with type icons (see below) | Recently opened first, then the newest files in the common folders | Opens it in its default app (folders in Nautilus); <kbd>Shift</kbd>+<kbd>Enter</kbd> shows it selected in Nautilus |
 | **Themes**  | Themes from `../theme-switcher/palettes.json`, shown as colour swatches | The current theme first | `theme-switch <theme>`              |
+| **Power**   | Lock, Suspend, Log out, Reboot, Reboot to firmware, Shut down (see below) | That order | Does it at once, with no confirmation |
 
 Because the window you're in is listed last, <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> then
 <kbd>Enter</kbd> takes you back to the window you used before.
@@ -105,14 +109,37 @@ the **path** does, then fzf's letters-in-order matches. Within each group a lowe
 always comes first, so a weak match in Documents never beats a file actually named
 what you typed. Files and folders you've opened from the launcher count as tier 0.
 
-The list is rebuilt each time the tab opens (about 1 s for ~330,000 entries), so it's
-never stale. Results appear when it's done.
+Building the list takes a few seconds (about 4 s for ~400,000 entries), so the tab
+shows the last list straight away and rebuilds it in the background when it's more than
+30 s old (`cachedListMaxAge` in `Launcher.qml`). Files created since then appear when the
+rebuild finishes, which updates the results in place.
 
 Icons are Nerd Font glyphs coloured from the theme: folder (blue), image (purple),
 video and PDF (red), audio (green), archive (yellow), code (cyan), text and fonts
 (foreground), documents (blue), spreadsheets (green), presentations and 3D models
 (orange), anything else (muted). The extension → type table is `kind()` in
 `scripts/launcher-files.sh`; the glyphs and colours are `glyphs` in `config/ResultRow.qml`.
+
+## Power tab
+
+| Row                | Runs                                   |
+| ------------------ | -------------------------------------- |
+| Lock               | `hyprlock`                             |
+| Suspend            | `systemctl suspend` (hypridle locks first) |
+| Hibernate          | `systemctl hibernate`                  |
+| Hybrid sleep       | `systemctl hybrid-sleep`               |
+| Log out            | `niri msg action quit --skip-confirmation` |
+| Reboot             | `systemctl reboot`                     |
+| Reboot to firmware | `systemctl reboot --firmware-setup`    |
+| Shut down          | `systemctl poweroff`                   |
+
+Hibernate, Hybrid sleep and Reboot to firmware are listed only when logind says the
+machine can do them (`busctl call org.freedesktop.login1 … CanHibernate`). Hibernate
+needs a swap partition or file at least as big as the RAM in use, plus
+`boot.resumeDevice`, so it's hidden on a machine with no swap.
+
+Power actions live on their own tab, not the Apps tab, so a mistyped search on the
+Apps tab can never shut the machine down. There's no confirmation step.
 
 ## Shortcuts
 
@@ -219,9 +246,15 @@ To add one:
    then rebuild.
 2. Add a line to `providers` at the top of `config/Launcher.qml`:
    `{ id: "<name>", label: "<Label>", command: "launcher-<name>" }`.
-   Add `remember: true` to rank recently picked rows first.
+   Add `remember: true` to rank recently picked rows first, and `cached: true` if the
+   list takes more than a moment to build (show the last list at once, rebuild it in
+   the background).
 3. Optionally bind a key in `config.kdl`:
    `spawn "qs" "ipc" "call" "launcher" "toggle" "<name>";`
+
+Each tab gets its own list and ranking processes (`ProviderJobs.qml`), so a slow tab
+never holds up another: switching away from Files mid-rebuild doesn't delay the next tab.
+A tab's results are only shown while you're on it.
 
 Apps is the only tab that isn't a script. It's listed from Quickshell's own
 `DesktopEntries` index, which already parses `.desktop` files and knows how to launch them.
@@ -235,7 +268,7 @@ qs ipc call launcher close
 qs ipc show                         # list everything callable
 ```
 
-`<tab>` is a provider `id`: `apps`, `windows` or `themes`.
+`<tab>` is a provider `id`: `apps`, `windows`, `files`, `themes` or `power`.
 
 ## Running and debugging
 

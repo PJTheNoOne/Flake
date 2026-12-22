@@ -11,8 +11,9 @@
 #       store) count as tier 0, and among equally good matches, more
 #       recently and often picked rows win.
 #
-#   launcher-rank add STORE KEY
-#       Record that KEY was picked.
+#   launcher-rank add STORE KEY [LIST]
+#       Record that KEY was picked. With LIST, also rebuild LIST's sorted
+#       cache now, so the next open doesn't wait for it.
 #
 # Rows are tab-separated: key, icon, title, subtitle, search-text [, tier].
 # fzf matches against search-text only (column 5).
@@ -20,7 +21,7 @@
 max_rows=200
 
 usage() {
-  echo "usage: launcher-rank filter LIST QUERY [STORE] | launcher-rank add STORE KEY" >&2
+  echo "usage: launcher-rank filter LIST QUERY [STORE] | launcher-rank add STORE KEY [LIST]" >&2
   exit 2
 }
 
@@ -37,9 +38,11 @@ ordered_list() {
     return
   fi
 
+  # Temporary files are per process: the launcher can rank a list in the
+  # foreground while its background relist rebuilds the same cache.
   local picked=/dev/null
   if [[ -n "$store" && -s "$store" ]]; then
-    picked="$list.picked"
+    picked="$list.picked.$$"
     fre --store "$store" --sorted > "$picked"
   fi
 
@@ -55,8 +58,9 @@ ordered_list() {
     }
   ' "$picked" "$list" |
     sort -t $'\t' -k1,1n -k2,2n -k3,3n |
-    cut -f4- > "$ordered.tmp"
-  mv -f "$ordered.tmp" "$ordered"
+    cut -f4- > "$ordered.tmp.$$"
+  mv -f "$ordered.tmp.$$" "$ordered"
+  [[ "$picked" == /dev/null ]] || rm -f "$picked"
   cat "$ordered"
 }
 
@@ -109,8 +113,11 @@ case "${1:-}" in
     fi
     ;;
   add)
-    [[ $# -eq 3 ]] || usage
+    [[ $# -eq 3 || $# -eq 4 ]] || usage
     fre --store "$2" --add "$3"
+    if [[ -n "${4:-}" && -f "$4" ]]; then
+      ordered_list "$4" "$2" > /dev/null
+    fi
     ;;
   *)
     usage

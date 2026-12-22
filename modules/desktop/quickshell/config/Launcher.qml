@@ -13,6 +13,7 @@
 // QML only draws rows and runs commands: `launcher-rank` (fzf + fre) does
 // all the matching and ordering. Apps are the one built-in provider, listed
 // from Quickshell's own desktop-entry index rather than a script.
+import QtQml
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -24,12 +25,15 @@ Scope {
     id: root
 
     // Tabs, in Tab-key order. `remember: true` ranks recently used items
-    // first; `alt: true` means Shift+Enter runs `<command> alt KEY`.
+    // first; `alt: true` means Shift+Enter runs `<command> alt KEY`;
+    // `cached: true` shows the last list at once and rebuilds it in the
+    // background (for lists too slow to build on every open).
     readonly property var providers: [
         { id: "apps", label: "Apps", builtin: true, remember: true },
         { id: "windows", label: "Windows", command: "launcher-windows" },
-        { id: "files", label: "Files", command: "launcher-files", remember: true, alt: true },
-        { id: "themes", label: "Themes", command: "launcher-themes" }
+        { id: "files", label: "Files", command: "launcher-files", remember: true, alt: true, cached: true },
+        { id: "themes", label: "Themes", command: "launcher-themes" },
+        { id: "power", label: "Power", command: "launcher-power" }
     ]
 
     property bool isOpen: false
@@ -95,7 +99,11 @@ Scope {
     property int outputExitCode: 0
     readonly property int maxOutputChars: 100000
 
-    // Lists are rebuilt on every open, so they live in the runtime dir;
+    // A cached tab's list is rebuilt in the background when it's older than
+    // this when the tab opens.
+    readonly property int cachedListMaxAge: 30 * 1000 // ms
+
+    // Lists are rebuilt as tabs open, so they live in the runtime dir;
     // usage history must survive reboots, so it lives in the state dir.
     readonly property string listDir: Quickshell.env("XDG_RUNTIME_DIR") + "/quickshell-launcher"
     readonly property string storeDir: Theme.stateHome + "/quickshell-launcher"
@@ -148,14 +156,26 @@ Scope {
 
     // ---- listing and filtering -----------------------------------------------
 
-    // Rebuild the current provider's list file, then filter it.
+    // Each tab's list building and ranking (ProviderJobs.qml), in the same
+    // order as `providers`.
+    function jobsOf(p) {
+        return providerJobs.objectAt(providers.findIndex(q => q.id === p.id));
+    }
+
+    // Rebuild the current provider's list file, then rank it. A cached
+    // provider ranks its last list straight away, and rebuilds only if
+    // that list is old; the new list is ranked when it's ready.
     function refreshList() {
+        const jobs = jobsOf(provider);
         if (provider.builtin) {
             appsFile.setText(appsTsv());
             refilter();
+        } else if (provider.cached) {
+            refilter();
+            if (Date.now() - jobs.listedAt > cachedListMaxAge)
+                jobs.relist();
         } else {
-            listProc.command = ["sh", "-c", 'mkdir -p "$(dirname "$2")" && "$1" list > "$2"', "sh", provider.command, listFile(provider)];
-            listProc.running = true;
+            jobs.relist(); // ranks when done (onListed below)
         }
     }
 
@@ -179,27 +199,11 @@ Scope {
             .join("\n") + "\n";
     }
 
-    // Typing faster than launcher-rank answers queues one more run, so the
-    // last keystroke always gets filtered.
+    // Rank the current tab's list for the search text.
     function refilter() {
         if (forcedCommand)
             return; // "> command": no app search
-        if (filterProc.running)
-            filterProc.stale = true;
-        else
-            startFilter();
-    }
-
-    function startFilter() {
-        filterProc.command = ["launcher-rank", "filter", listFile(provider), input.text, storeFile(provider)];
-        filterProc.running = true;
-    }
-
-    function parseRows(text) {
-        return text.split("\n").filter(line => line !== "").map(line => {
-            const [key, icon, title, subtitle] = line.split("\t");
-            return { key, icon, title, subtitle };
-        });
+        jobsOf(provider).rank(input.text);
     }
 
     // ---- acting on a row -------------------------------------------------------
@@ -214,7 +218,7 @@ Scope {
         const p = provider;
         close();
         if (p.remember)
-            Quickshell.execDetached(["launcher-rank", "add", storeFile(p), row.key]);
+            Quickshell.execDetached(["launcher-rank", "add", storeFile(p), row.key, listFile(p)]);
         if (p.builtin)
             launchApp(row.key);
         else if (p.alt && (modifiers & Qt.ShiftModifier))
@@ -368,25 +372,25 @@ Scope {
         printErrors: false
     }
 
-    Process {
-        id: listProc
-        onExited: root.refilter()
-    }
+    Instantiator {
+        id: providerJobs
+        model: root.providers
 
-    Process {
-        id: filterProc
-        property bool stale: false
+        delegate: ProviderJobs {
+            required property var modelData
+            provider: modelData
+            listFile: root.listFile(modelData)
+            storeFile: root.storeFile(modelData)
 
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (!filterProc.stale)
-                    root.rows = root.parseRows(text);
+            // Results for a tab you've since left are dropped. (Compared by
+            // id: modelData is a copy, never === to the entry in providers.)
+            onRanked: rows => {
+                if (root.provider.id === provider.id)
+                    root.rows = rows;
             }
-        }
-        onExited: {
-            if (stale) {
-                stale = false;
-                root.startFilter();
+            onListed: {
+                if (root.provider.id === provider.id)
+                    root.refilter();
             }
         }
     }
