@@ -9,5 +9,6 @@
     ./ssh.nix
     ./hardware.nix
     ./system.nix
+    ./swap.nix       # swap file sized for hibernation
   ];
 }
