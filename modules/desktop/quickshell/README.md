@@ -13,6 +13,10 @@ modules/desktop/quickshell/
 │   ├── BarItem.qml           # one bar item: icon + text, inverted for emphasis
 │   ├── Mixer.qml             # a mixer popup (output or input): devices, master and per-app levels
 │   ├── VolumeSlider.qml      # one mixer row: icon, name, slider, level meter
+│   ├── BarPopup.qml          # base for bar popups: layer-shell window, dithered backdrop, Esc
+│   ├── BrightnessPopup.qml   # the brightness slider, and lock + screens off
+│   ├── Tailscale.qml         # Tailscale state from the CLI (polled), and its commands
+│   ├── TailscaleMenu.qml     # the Tailscale popup: connect, DNS, routes, exit node, more settings
 │   ├── ReloadPopup.qml       # replaces Quickshell's reload popup with a themed one
 │   ├── Notifications.qml     # notification server and popups (replaces mako)
 │   ├── Niri.qml              # niri's workspaces, windows and overview state, from its event stream
@@ -308,7 +312,7 @@ input only in its top pixel row. That row is what notices the pointer, and it me
 on the very top pixel of a window goes to the bar, not the window.
 
 ```
-☕  1 ic ic  [2 ic]  [3]  Window title     Tue 22 Dec  14:05     ic ic  vol  mic  net  bt  cpu  mem  temp
+☕  1 ic ic  [2 ic]  [3]  Window title   Tue 22/12 Dec  14:05   ic ic  bri  vol  mic  net  ts  bt  ic9 56° 34ic
 keep-awake, workspaces    active window   clock (centred)        tray   status
 ```
 
@@ -320,16 +324,27 @@ keep-awake, workspaces    active window   clock (centred)        tray   status
   `[n ic ic]`, muted when empty and red when urgent. Click a workspace to go to it, or a
   window icon to focus that window. A window with no icon shows its app ID's first letter.
 - **Window title**: that screen's active window, between the workspaces and the clock.
-- **Clock**: centred on the screen, and inverted as the bar's main element.
+- **Clock**: weekday, day/month, month name and time (`Wed 23/12 Dec  14:05`), centred on the
+  screen and inverted as the bar's main element.
 - **Tray** icons: click, right-click for the menu, middle-click, scroll.
-- **Brightness** (only with a backlight): scroll to change.
+- **Brightness** (only with a backlight): scroll to change, click for a slider
+  (`config/BrightnessPopup.qml`), right-click to lock (hyprlock) and turn the screens off.
+  niri turns them back on at the next key press or pointer movement.
 - **Volume / mic**: scroll to change, right-click to mute, click for its mixer (below).
 - **Network**: Wi-Fi name, or an ethernet icon. It's red with `offline` when nothing is
   connected. Click for `nmtui`.
+- **Tailscale** (only while tailscaled runs): the exit node's name while traffic goes through
+  one. Muted while down, red when it needs a login. Click for its menu (below), right-click
+  for `tailscale up` / `down`.
 - **Bluetooth**: the number of connected devices. Click for `bluetui`, right-click to turn
   the adapter on or off.
-- **CPU, memory, temperature**: sampled every 2 s, all the time, so they're current when the
-  bar shows. Memory turns red at 90 %, temperature at 80 °. Click for `btop`.
+- **CPU, temperature, memory**: one block (`ic9 56° 34ic`): CPU % after its icon, the
+  temperature in the middle, memory % before its icon. Sampled every 2 s, all the time, so
+  they're current when the bar shows. Memory turns red at 90 %, temperature at 80 °, each on
+  its own. Click for `btop`.
+- **Long names** (the Wi-Fi network, the Tailscale exit node) drop to their icons on a screen
+  where the status items would come within 2 cells of the clock. `qs ipc call bar names
+  auto|full|short` switches between that (`auto`, the default), always and never.
 - **Battery** (only with one): orange at 30 %, red at 15 %, unless charging.
 
 It follows `docs/rice-design.md` like the launcher: one backdrop in the theme's background
@@ -378,6 +393,41 @@ qs ipc call bar mixer input    # ... the input mixer (bind either to a key if yo
 
 Workspaces, windows and the overview state come from `niri msg --json event-stream`
 (`config/Niri.qml`), so nothing polls niri.
+
+
+### Tailscale menu
+
+Click the Tailscale item for its menu (`config/TailscaleMenu.qml`), a popup like the mixers.
+It closes the same ways. `qs ipc call bar tailscale` (or `bar mixer tailscale`) opens it on
+the focused screen; `bar mixer brightness` opens the brightness slider.
+
+```
+Tailscale ────────────────────────────────
+ [■] Connected             100.118.185.44   ← click: up / down
+ [■] Use Tailscale DNS           MagicDNS
+ [■] Accept routes                subnets
+Exit node ────────────────────────────────
+ None
+ Auto                         best online
+ shulker                     (inverted: in use)
+ bookshelf                        offline
+ [ ] Allow LAN access      with exit node
+► More settings ──────────────────────────   ← click to expand
+```
+
+- **More settings** has every other `tailscale set` setting: SSH server, shields up,
+  advertise exit node and routes, SNAT, stateful filtering, app connector, web client,
+  auto-update, update check, posture reporting, netfilter mode, hostname, operator,
+  nickname and the relay server. Text boxes apply on <kbd>Enter</kbd> and go back on
+  <kbd>Esc</kbd>. A menu taller than the screen scrolls, 2 rows a wheel notch.
+- State comes from `tailscale status --json` and `tailscale debug prefs`, polled every 5 s
+  and after each change (`config/Tailscale.qml`). Settings show the saved prefs, so they
+  can be changed while disconnected too.
+- Changes run `tailscale set`, `up` and `down` one at a time. That works without sudo
+  because this user is tailscaled's operator. If you change **Operator** to someone else,
+  the menu can no longer change anything. A failed command's first line shows in red under
+  the first row.
+- With a login needed, the first row opens the login URL in the browser.
 
 ## Notifications
 

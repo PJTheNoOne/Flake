@@ -3,6 +3,8 @@
 // side, so a filled item looks like the launcher's current tab.
 //
 //   ·ic·text·      ic = 2 cells, · = 1 blank cell
+//   ·ictext·       compact: no blank cell between icon and text (the
+//                  icon's 2-cell slot already leaves a pixel either side)
 //
 // Emphasis is by inversion (docs/rice-design.md): `inverted` fills it with
 // the accent, `alert` with alertColor (red unless set), text in the
@@ -18,6 +20,7 @@ Rectangle {
     property color glyphColor: textColor
     property bool inverted: false
     property bool alert: false
+    property bool compact: false
     property color alertColor: Theme.red
 
     // button is Qt.LeftButton, Qt.RightButton or Qt.MiddleButton
@@ -28,8 +31,9 @@ Rectangle {
     readonly property bool filled: inverted || alert
     readonly property color ink: filled ? Theme.bg : textColor
     readonly property int textCols: Array.from(text).length
+    readonly property int iconGap: glyph && textCols && !compact ? 1 : 0
 
-    width: (1 + (glyph ? 2 : 0) + (glyph && textCols ? 1 : 0) + textCols + 1) * Theme.cellW
+    width: (1 + (glyph ? 2 : 0) + iconGap + textCols + 1) * Theme.cellW
     height: Theme.cellH
     color: alert ? alertColor : inverted ? Theme.accent : "transparent"
 
@@ -47,7 +51,7 @@ Rectangle {
     }
 
     Text {
-        x: (item.glyph ? 4 : 1) * Theme.cellW
+        x: (1 + (item.glyph ? 2 + item.iconGap : 0)) * Theme.cellW
         width: item.textCols * Theme.cellW
         height: Theme.cellH
         text: item.text

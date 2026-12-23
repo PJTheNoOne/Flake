@@ -12,12 +12,16 @@
 // input only in its top pixel row, which is what notices the pointer at
 // the edge.
 //
-//   ☕  1 ic ic  [2 ic]  [3]  Window title   Tue 22 Dec  14:05   ic ic  vol  mic  net  bt  cpu  mem  temp
+//   ☕  1 ic ic  [2 ic]  [3]  Window title   Tue 22 Dec  14:05   ic ic  bri  vol  mic  net  ts  bt  cpu·mem·temp
 //   keep-awake, workspaces    active window  clock (centred)     tray   status items
 //
 // Mouse: click a workspace to focus it, or one of its window icons to
 // focus that window. Volume and mic: scroll to change, right-click to
 // mute, click for the mixer (Mixer.qml). Network: click for nmtui.
+// Tailscale: click for its menu (TailscaleMenu.qml), right-click for up/down.
+// Brightness: scroll to change, click for a slider, right-click to lock and
+// turn the screens off. Long names (Wi-Fi, exit node) shrink to icons when
+// the status items would reach the clock (bar.names).
 // Bluetooth: click for bluetui, right-click to turn it on/off. Coffee cup: click to keep the machine
 // awake (blocks hypridle's lock and suspend). Tray: click, right-click for
 // its menu, middle-click, scroll.
@@ -40,10 +44,16 @@ Scope {
     property bool launcherOpen: false
     // Shown on every screen
     readonly property bool shown: Niri.overviewOpen || launcherOpen || pinned || openMixer !== ""
-    // The open mixer popup, as "<screen>:output" or "<screen>:input"; "" if none.
+    // The open popup, as "<screen>:output", "<screen>:input" (mixers) or
+    // "<screen>:tailscale"; "" if none.
     property string openMixer: ""
     // Name of the screen whose bar the pointer revealed, "" if none.
     property string hoverScreen: ""
+    // Long names (Wi-Fi network, Tailscale exit node): "auto" drops them to
+    // their icons on a screen where the status items would run into the
+    // clock, "full" always shows them, "short" never does.
+    //   qs ipc call bar names auto|full|short
+    property string names: "auto"
     // How long the bar stays after the pointer leaves it.
     readonly property int hoverLinger: 400 // ms
 
@@ -62,7 +72,8 @@ Scope {
             cpu: 0xF0EE0, memory: 0xF035B, temperature: 0xF050F,
             brightness: 0xF00DF,
             battery: 0xF0079, batteryCharging: 0xF0084,
-            awake: 0xF0176, sleepy: 0xF06CA
+            awake: 0xF0176, sleepy: 0xF06CA,
+            vpn: 0xF0582
         })
 
     // A mixer popup holds the keyboard, so close it when the launcher
@@ -92,11 +103,21 @@ Scope {
         function hide(): void {
             bar.pinned = false;
         }
-        // Open or close the output (speakers) or input (mic) mixer on the
-        // focused screen: `qs ipc call bar mixer output|input`.
+        // Open or close a popup on the focused screen: the output (speakers)
+        // or input (mic) mixer, the Tailscale menu or the brightness slider.
+        //   qs ipc call bar mixer output|input|tailscale|brightness
         function mixer(kind: string): void {
             const focused = Niri.workspaces.find(ws => ws.is_focused)?.output ?? Quickshell.screens[0]?.name ?? "";
-            bar.toggleMixer(focused, kind === "input" ? "input" : "output");
+            bar.toggleMixer(focused, ["input", "tailscale", "brightness"].includes(kind) ? kind : "output");
+        }
+        function names(mode: string): void {
+            bar.names = ["auto", "full", "short"].includes(mode) ? mode : "auto";
+        }
+        // Open or close the Tailscale menu on the focused screen:
+        // `qs ipc call bar tailscale`.
+        function tailscale(): void {
+            const focused = Niri.workspaces.find(ws => ws.is_focused)?.output ?? Quickshell.screens[0]?.name ?? "";
+            bar.toggleMixer(focused, "tailscale");
         }
     }
 
@@ -123,7 +144,8 @@ Scope {
         if (node?.audio)
             node.audio.muted = !node.audio.muted;
     }
-    // kind: "output" or "input". Opening one closes the other.
+    // kind: "output", "input", "tailscale" or "brightness". Opening one
+    // closes the others.
     function toggleMixer(screenName, kind) {
         const key = `${screenName}:${kind}`;
         openMixer = openMixer === key ? "" : key;
@@ -213,14 +235,38 @@ Scope {
                 bar.cpu = cpu;
                 bar.memory = memory;
                 bar.temperature = temperature;
-                bar.brightness = brightness;
+                // A level just set isn't overwritten by a sample taken before
+                // brightnessctl applied it.
+                if (Date.now() - bar.brightnessSetAt > 2500)
+                    bar.brightness = brightness;
             }
         }
     }
 
+    // Backlight to `percent` (1..100; 0 would turn it off). Shown at once;
+    // brightnessctl runs at most every 40 ms, with the latest level, so
+    // dragging the slider doesn't start a process per pixel.
+    property double brightnessSetAt: 0
+    function setBrightness(percent) {
+        brightness = Math.max(1, Math.min(100, Math.round(percent)));
+        brightnessSetAt = Date.now();
+        if (!brightnessApply.running)
+            brightnessApply.start();
+    }
     function changeBrightness(steps) {
-        Quickshell.execDetached(["brightnessctl", "set", steps > 0 ? `+${steps}%` : `${-steps}%-`]);
-        brightness = Math.max(0, Math.min(100, brightness + steps)); // until the next sample
+        setBrightness(brightness + steps);
+    }
+    Timer {
+        id: brightnessApply
+        interval: 40
+        onTriggered: Quickshell.execDetached(["brightnessctl", "--quiet", "set", `${bar.brightness}%`])
+    }
+
+    // Lock with hyprlock (unless it's already up), then turn the screens
+    // off. niri turns them back on at the next key or pointer movement.
+    function lockScreens() {
+        openMixer = "";
+        Quickshell.execDetached(["sh", "-c", "pidof hyprlock >/dev/null || hyprlock & sleep 1; niri msg action power-off-monitors"]);
     }
 
     // Keep-awake: a logind idle inhibitor, which hypridle honours. It is a
@@ -245,6 +291,25 @@ Scope {
             readonly property int cols: Math.floor(width / Theme.cellW)
             readonly property var workspaces: Niri.workspacesOn(modelData.name)
             readonly property bool revealed: bar.shown || bar.hoverScreen === modelData.name
+
+            // Long names to icons (bar.names): in "auto", when the status
+            // items with their names would come within 2 cells of the clock.
+            // Set by fitNames() rather than bound: the status row's width
+            // depends on it.
+            readonly property int statusRoom: barRow.width - (clockItem.x + clockItem.width) - 2 * Theme.cellW
+            property bool shortNames: false
+            function fitNames() {
+                // What the row would take with the names shown.
+                const full = statusRow.width + (shortNames ? (wifiItem.savedCols + tailscaleItem.savedCols) * Theme.cellW : 0);
+                shortNames = bar.names === "short" || (bar.names === "auto" && full > statusRoom);
+            }
+            onStatusRoomChanged: Qt.callLater(fitNames)
+            Connections {
+                target: bar
+                function onNamesChanged() {
+                    Qt.callLater(window.fitNames);
+                }
+            }
 
             color: "transparent"
             // Hidden: input only in the top pixel row. Shown: the whole bar,
@@ -314,6 +379,7 @@ Scope {
 
             // The row, one spacer cell in from the top and both sides.
             Item {
+                id: barRow
                 opacity: window.revealed ? 1 : 0
                 enabled: window.revealed
                 x: bar.spacer * Theme.cellW
@@ -445,7 +511,8 @@ Scope {
                     id: clockItem
 
                     x: Math.floor((parent.width - width) / 2 / Theme.cellW) * Theme.cellW
-                    text: Qt.formatDateTime(clock.date, "ddd dd MMM  HH:mm")
+                    // Wed 23/12 Dec  14:05: weekday, day/month, month name, time
+                    text: Qt.formatDateTime(clock.date, "ddd dd/MM MMM  HH:mm")
                     inverted: true
                 }
 
@@ -467,58 +534,75 @@ Scope {
 
                 Row {
                     id: statusRow
+                    onWidthChanged: Qt.callLater(window.fitNames)
 
                     anchors.right: parent.right
-                    spacing: Theme.cellW
+                    // No extra gap: each item's own blank edge cells keep 2
+                    // cells between neighbours, and items are compact.
+                    spacing: 0
 
-                    // Tray: 16×16 icons, each centred in a 2-cell slot.
-                    Repeater {
-                        model: SystemTray.items
+                    // Tray: 16×16 icons, each centred in a 2-cell slot, 1
+                    // cell apart. The first status item's blank edge
+                    // separates them from the tray.
+                    Row {
+                        spacing: Theme.cellW
 
-                        Item {
-                            id: trayItem
+                        Repeater {
+                            model: SystemTray.items
 
-                            required property var modelData
+                            Item {
+                                id: trayItem
 
-                            width: 2 * Theme.cellW
-                            height: Theme.cellH
+                                required property var modelData
 
-                            IconImage {
-                                anchors.centerIn: parent
-                                implicitSize: 16
-                                source: trayItem.modelData.icon
-                            }
+                                width: 2 * Theme.cellW
+                                height: Theme.cellH
 
-                            MouseArea {
-                                anchors.fill: parent
-                                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                                onClicked: mouse => {
-                                    const item = trayItem.modelData;
-                                    if (mouse.button === Qt.MiddleButton) {
-                                        item.secondaryActivate();
-                                    } else if (mouse.button === Qt.RightButton || item.onlyMenu) {
-                                        if (item.hasMenu) {
-                                            const pos = trayItem.mapToItem(null, 0, trayItem.height);
-                                            item.display(window, pos.x, pos.y);
-                                        }
-                                    } else {
-                                        item.activate();
-                                    }
+                                IconImage {
+                                    anchors.centerIn: parent
+                                    implicitSize: 16
+                                    source: trayItem.modelData.icon
                                 }
-                                onWheel: event => trayItem.modelData.scroll(event.angleDelta.y / 120, false)
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                                    onClicked: mouse => {
+                                        const item = trayItem.modelData;
+                                        if (mouse.button === Qt.MiddleButton) {
+                                            item.secondaryActivate();
+                                        } else if (mouse.button === Qt.RightButton || item.onlyMenu) {
+                                            if (item.hasMenu) {
+                                                const pos = trayItem.mapToItem(null, 0, trayItem.height);
+                                                item.display(window, pos.x, pos.y);
+                                            }
+                                        } else {
+                                            item.activate();
+                                        }
+                                    }
+                                    onWheel: event => trayItem.modelData.scroll(event.angleDelta.y / 120, false)
+                                }
                             }
                         }
                     }
 
+                    // Brightness: scroll to change, click for the slider
+                    // (BrightnessPopup.qml), right-click to lock and turn the
+                    // screens off.
                     BarItem {
+                        id: brightnessItem
+                        compact: true
                         visible: bar.brightness >= 0
+                        inverted: bar.openMixer === `${window.modelData.name}:brightness` // its popup is open
                         glyph: bar.glyphs.brightness
                         text: `${bar.brightness}%`
                         onScrolled: steps => bar.changeBrightness(steps)
+                        onClicked: button => button === Qt.RightButton ? bar.lockScreens() : bar.toggleMixer(window.modelData.name, "brightness")
                     }
 
                     BarItem {
                         id: volumeItem
+                        compact: true
                         visible: bar.sink?.audio !== undefined && bar.sink?.audio !== null
                         inverted: bar.openMixer === `${window.modelData.name}:output` // its mixer is open
                         readonly property real volume: bar.sink?.audio?.volume ?? 0
@@ -534,6 +618,7 @@ Scope {
 
                     BarItem {
                         id: micItem
+                        compact: true
                         visible: bar.source?.audio !== undefined && bar.source?.audio !== null
                         inverted: bar.openMixer === `${window.modelData.name}:input` // its mixer is open
                         readonly property bool muted: bar.source?.audio?.muted ?? false
@@ -545,21 +630,48 @@ Scope {
                     }
 
                     BarItem {
+                        id: wifiItem
+                        onSavedColsChanged: Qt.callLater(window.fitNames)
+                        compact: true
                         readonly property bool online: bar.wired !== null || bar.wifi !== null
-                        glyph: bar.wired ? bar.glyphs.ethernet : bar.wifi ? bar.glyphs.wifi : bar.glyphs.offline
-                        text: {
-                            if (bar.wired)
+                        // The network's name, dropped with window.shortNames.
+                        readonly property string fullText: {
+                            if (bar.wired || !bar.wifi)
                                 return "";
-                            if (!bar.wifi)
-                                return "offline";
                             const name = bar.wifiNetwork?.name ?? "wifi";
-                            return name.length > 16 ? name.slice(0, 15) + "…" : name;
+                            return name.length > 10 ? name.slice(0, 9) + "…" : name;
                         }
+                        readonly property int savedCols: Array.from(fullText).length
+                        glyph: bar.wired ? bar.glyphs.ethernet : bar.wifi ? bar.glyphs.wifi : bar.glyphs.offline
+                        text: !online ? "offline" : window.shortNames ? "" : fullText
                         alert: !online
                         onClicked: Quickshell.execDetached(["ghostty", "-e", "nmtui"])
                     }
 
+                    // Tailscale: muted while down, red when it needs a login,
+                    // and the exit node's name while traffic goes through one.
+                    // Click: the menu (TailscaleMenu.qml). Right-click: up / down.
                     BarItem {
+                        id: tailscaleItem
+                        onSavedColsChanged: Qt.callLater(window.fitNames)
+                        compact: true
+                        visible: Tailscale.available
+                        inverted: bar.openMixer === `${window.modelData.name}:tailscale` // its menu is open
+                        glyph: bar.glyphs.vpn
+                        // The exit node's name, dropped with window.shortNames.
+                        readonly property string fullText: {
+                            const name = Tailscale.running ? Tailscale.exitNodeName : "";
+                            return name.length > 10 ? name.slice(0, 9) + "…" : name;
+                        }
+                        readonly property int savedCols: visible ? Array.from(fullText).length : 0
+                        text: window.shortNames ? "" : fullText
+                        textColor: Tailscale.running ? Theme.fg : Theme.muted
+                        alert: Tailscale.needsLogin
+                        onClicked: button => button === Qt.RightButton ? Tailscale.toggleRunning() : bar.toggleMixer(window.modelData.name, "tailscale")
+                    }
+
+                    BarItem {
+                        compact: true
                         visible: bar.btAdapter !== null
                         readonly property bool on: bar.btAdapter?.enabled ?? false
                         glyph: !on ? bar.glyphs.bluetoothOff : bar.btConnected > 0 ? bar.glyphs.bluetoothConnected : bar.glyphs.bluetooth
@@ -577,27 +689,68 @@ Scope {
                         }
                     }
 
+                    // CPU %, temperature and memory %: one block, as all three
+                    // open btop. The temperature is in the middle, marked by °;
+                    // CPU and memory have their icons on the outside:
+                    //   ·[cpu]13 53° 24[mem]·
+                    // A value past its limit is inverted in red on its own.
                     BarItem {
-                        glyph: bar.glyphs.cpu
-                        text: `${bar.cpu}%`
+                        id: statsItem
+                        readonly property var parts: [
+                            { glyph: bar.glyphs.cpu, text: `${bar.cpu}`.padStart(2), alert: false },
+                            { glyph: 0, text: `${bar.temperature}°`.padStart(3), alert: bar.temperature >= 80 },
+                            { glyph: bar.glyphs.memory, after: true, text: `${bar.memory}`.padStart(2), alert: bar.memory >= 90 }
+                        ]
+                        // each part: its icon's 2 cells, if any, and its text; 1 cell apart
+                        readonly property int partCols: parts.reduce((n, part) => n + (part.glyph ? 2 : 0) + part.text.length + 1, -1)
+                        width: (1 + partCols + 1) * Theme.cellW
                         onClicked: Quickshell.execDetached(["ghostty", "-e", "btop"])
+
+                        Row {
+                            x: Theme.cellW
+                            spacing: Theme.cellW
+
+                            Repeater {
+                                model: statsItem.parts
+
+                                Rectangle {
+                                    id: part
+                                    required property var modelData
+                                    readonly property color ink: modelData.alert ? Theme.bg : Theme.fg
+                                    width: ((modelData.glyph ? 2 : 0) + modelData.text.length) * Theme.cellW
+                                    height: Theme.cellH
+                                    color: modelData.alert ? Theme.red : "transparent"
+
+                                    // 16×16 icon centred in a 2-cell slot, before
+                                    // the value or (memory) after it
+                                    Text {
+                                        x: part.modelData.after ? part.modelData.text.length * Theme.cellW : 0
+                                        width: 2 * Theme.cellW
+                                        height: Theme.cellH
+                                        visible: part.modelData.glyph !== 0
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: part.modelData.glyph ? String.fromCodePoint(part.modelData.glyph) : ""
+                                        color: part.ink
+                                        font.family: "Symbols Nerd Font Mono"
+                                        font.pixelSize: 14
+                                    }
+                                    Text {
+                                        x: (part.modelData.glyph && !part.modelData.after ? 2 : 0) * Theme.cellW
+                                        height: Theme.cellH
+                                        text: part.modelData.text
+                                        color: part.ink
+                                        font.family: Theme.cellFont
+                                        font.pixelSize: Theme.cellH
+                                        renderType: Text.NativeRendering
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     BarItem {
-                        glyph: bar.glyphs.memory
-                        text: `${bar.memory}%`
-                        alert: bar.memory >= 90
-                        onClicked: Quickshell.execDetached(["ghostty", "-e", "btop"])
-                    }
-
-                    BarItem {
-                        glyph: bar.glyphs.temperature
-                        text: `${bar.temperature}°`
-                        alert: bar.temperature >= 80
-                        onClicked: Quickshell.execDetached(["ghostty", "-e", "btop"])
-                    }
-
-                    BarItem {
+                        compact: true
                         visible: bar.hasBattery
                         glyph: bar.batteryCharging ? bar.glyphs.batteryCharging : bar.glyphs.battery
                         text: `${bar.batteryPercent}%`
@@ -680,6 +833,30 @@ Scope {
                 onDismissed: if (bar.openMixer === key) bar.openMixer = ""
                 posY: (bar.spacer + 1) * Theme.cellH
                 posX: window.mixerX(micItem, inputMixer)
+            }
+
+            BrightnessPopup {
+                id: brightnessPopup
+                readonly property string key: `${window.modelData.name}:brightness`
+                screen: window.screen
+                open: bar.openMixer === key
+                onDismissed: if (bar.openMixer === key) bar.openMixer = ""
+                posY: (bar.spacer + 1) * Theme.cellH
+                posX: window.mixerX(brightnessItem, brightnessPopup)
+                value: bar.brightness
+                glyph: bar.glyphs.brightness
+                onPicked: value => bar.setBrightness(value)
+                onLockRequested: bar.lockScreens()
+            }
+
+            TailscaleMenu {
+                id: tailscaleMenu
+                readonly property string key: `${window.modelData.name}:tailscale`
+                screen: window.screen
+                open: bar.openMixer === key
+                onDismissed: if (bar.openMixer === key) bar.openMixer = ""
+                posY: (bar.spacer + 1) * Theme.cellH
+                posX: window.mixerX(tailscaleItem, tailscaleMenu)
             }
         }
     }
