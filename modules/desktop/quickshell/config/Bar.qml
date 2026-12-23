@@ -619,25 +619,67 @@ Scope {
                 return Math.floor(x / Theme.cellW) * Theme.cellW;
             }
 
+            // While a mixer is open on this screen: a transparent window over
+            // everything below the bar row, so a click outside the mixer
+            // closes it. The bar row itself stays clickable (to switch
+            // mixers or toggle this one off).
+            PanelWindow {
+                id: clickCatcher
+
+                screen: window.screen
+                visible: bar.openMixer.startsWith(window.modelData.name + ":")
+                color: "transparent"
+                anchors {
+                    top: true
+                    bottom: true
+                    left: true
+                    right: true
+                }
+                exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.layer: WlrLayer.Top
+                WlrLayershell.namespace: "quickshell-mixer-catcher"
+
+                mask: Region {
+                    x: 0
+                    y: 0
+                    width: clickCatcher.width
+                    height: clickCatcher.height
+
+                    Region {
+                        intersection: Intersection.Subtract
+                        x: 0
+                        y: 0
+                        width: clickCatcher.width
+                        height: (bar.spacer + 1) * Theme.cellH
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.AllButtons
+                    onPressed: bar.openMixer = ""
+                }
+            }
+
             Mixer {
                 id: outputMixer
                 readonly property string key: `${window.modelData.name}:output`
+                screen: window.screen
                 open: bar.openMixer === key
                 onDismissed: if (bar.openMixer === key) bar.openMixer = ""
-                anchor.window: window
-                anchor.rect.y: (bar.spacer + 1) * Theme.cellH
-                anchor.rect.x: window.mixerX(volumeItem, outputMixer)
+                posY: (bar.spacer + 1) * Theme.cellH
+                posX: window.mixerX(volumeItem, outputMixer)
             }
 
             Mixer {
                 id: inputMixer
                 input: true
                 readonly property string key: `${window.modelData.name}:input`
+                screen: window.screen
                 open: bar.openMixer === key
                 onDismissed: if (bar.openMixer === key) bar.openMixer = ""
-                anchor.window: window
-                anchor.rect.y: (bar.spacer + 1) * Theme.cellH
-                anchor.rect.x: window.mixerX(micItem, inputMixer)
+                posY: (bar.spacer + 1) * Theme.cellH
+                posX: window.mixerX(micItem, inputMixer)
             }
         }
     }

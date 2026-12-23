@@ -343,6 +343,12 @@ under its own item (`config/Mixer.qml`) and closes on <kbd>Esc</kbd>, a click ou
 another click on the item. Right-click either item to mute or unmute the default output or
 input without opening anything.
 
+A mixer is a layer-shell window (Overlay, exclusive keyboard), not an xdg popup. niri cancels
+a popup's grab whenever another layer surface maps, such as a notification or the screenshot
+UI. That left the old popup on screen with no way to close it. "Click outside" is now a
+transparent window covering the screen below the bar row (namespace `quickshell-mixer-catcher`),
+shown only while a mixer is open.
+
 ```
 Output ─────────────────────────────          Input ──────────────────────────────
  Ryzen HD Audio Controller   ← default         Wireless MICRO   ← default

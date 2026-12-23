@@ -1,5 +1,7 @@
-# Theme switcher: `theme-switch <name>` / `theme-switch-menu` recolour ghostty
-# and Qt apps at runtime from palettes.json. Quickshell (launcher and bar)
+# Theme switcher: `theme-switch <name>` / `theme-switch-menu` recolour ghostty,
+# Qt apps and niri (borders, focus ring, shadow, tabs; niri/config.kdl
+# includes the generated theme.kdl) at runtime from palettes.json, and set
+# the theme's wallpaper through awww when it names one. Quickshell (launcher and bar)
 # reads palettes.json and the active theme itself (quickshell/config/Theme.qml).
 { pkgs, ... }:
 
@@ -15,6 +17,7 @@
           gnugrep
           jq
           glib
+          procps # pkill: tells ghostty to reload
         ];
 
         text = builtins.readFile ./switch.sh;

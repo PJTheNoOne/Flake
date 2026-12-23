@@ -13,20 +13,28 @@
 //   Apps ────────────────────────────────────────    Apps recording ──────…
 //   ·ic·Spotify·····[■■■■■■■■■■■■■■]·100%·          (apps using the mic)
 //
-// It closes on Escape or a click outside it.
+// It closes on Escape or a click outside it (the bar's click catcher).
+//
+// It's a layer-shell window, not an xdg popup: niri cancels a popup's grab
+// whenever another layer surface maps (a notification, the screenshot UI),
+// which left the popup on screen with no way to close it.
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pipewire
+import Quickshell.Wayland
 
-PopupWindow {
+PanelWindow {
     id: mixer
 
     // Input (microphones, recording apps) rather than output.
     property bool input: false
     // Set by the bar: whether it should be on screen.
     property bool open: false
-    // The compositor closed it (a click outside, Escape).
+    // Escape pressed: the bar should close it.
     signal dismissed
+    // Top-left corner on the screen, set by the bar.
+    property int posX: 0
+    property int posY: 0
 
     // Same backdrop as the bar and launcher.
     property real backdropOpacity: 0.95
@@ -75,17 +83,24 @@ PopupWindow {
     implicitWidth: (cols + 2 * margin) * Theme.cellW
     implicitHeight: content.height + 2 * margin * Theme.cellH
     color: "transparent"
-    grabFocus: true
-    visible: false
+    visible: open
+    anchors {
+        top: true
+        left: true
+    }
+    margins {
+        top: mixer.posY
+        left: mixer.posX
+    }
+    exclusionMode: ExclusionMode.Ignore
+    // Above the bar's click catcher (Top); the keyboard, for Escape.
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+    WlrLayershell.namespace: "quickshell-mixer"
 
-    // `visible` is set here, not bound: when the compositor dismisses the
-    // popup it sets visible itself, which would break a binding.
-    onOpenChanged: visible = open
     onVisibleChanged: {
         if (visible)
             backdrop.requestPaint();
-        else if (open)
-            dismissed();
     }
 
     DitherPanel {

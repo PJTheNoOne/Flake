@@ -52,13 +52,26 @@ in
   home-manager.users.pj = { config, ... }: {
     home.packages = [
       pkgs.quickshell
-      pkgs.btop # opened by the bar's CPU, memory and temperature items
       launcher-rank
       launcher-windows
       launcher-files
       launcher-themes
       launcher-power
     ];
+
+    # btop: opened by the bar's CPU, memory and temperature items. The "TTY"
+    # theme draws with the terminal's 16 ANSI colours, so it follows whatever
+    # palette the theme switcher gave ghostty; no per-theme btop files needed.
+    # (btop can't save in-app setting changes over this read-only file.)
+    programs.btop = {
+      enable = true;
+      settings = {
+        color_theme = "TTY";
+        theme_background = false; # the terminal's own background
+      };
+    };
+    # Replace the btop.conf btop wrote itself on first run.
+    xdg.configFile."btop/btop.conf".force = true;
 
     xdg.configFile."quickshell".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nix/modules/desktop/quickshell/config";
   };

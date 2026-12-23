@@ -3,7 +3,8 @@
 // Check the wiki for a full description of the configuration:
 // https://github.com/YaLTeR/niri/wiki/Configuration:-Overview
 
-overview { 
+overview {
+ 
 
 
     workspace-shadow {
@@ -172,15 +173,17 @@ layout {
     // Alternatively, you can override it with a window rule called
     // `draw-border-with-background`.
 
+    // Colours of the focus ring, border, shadow, tab indicator and insert hint
+    // come from the theme: theme-switch writes them to theme.kdl, included at
+    // the end of this file, which overrides the fallbacks set here.
+
     // You can change how the focus ring looks.
     focus-ring {
-        off
-
         // Uncomment this line to disable the focus ring.
         // off
 
         // How many logical pixels the ring extends out from the windows.
-        width 4
+        width 2
 
         // Colors can be set in a variety of ways:
         // - CSS named colors: "red"
@@ -188,7 +191,7 @@ layout {
         // - CSS-like notation: "rgb(255, 127, 0)", rgba(), hsl() and a few others.
 
         // Color of the ring on the active monitor.
-        active-color "#dc8add"
+        active-color "#9141ac"
 
         // Color of the ring on inactive monitors.
         inactive-color "#505050"
@@ -360,6 +363,9 @@ window-rule {
 }
 
 binds {
+    
+    
+    
     
     
 
@@ -638,6 +644,8 @@ binds {
     Mod+Escape allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
     Ctrl+Alt+Delete { quit; }
     Mod+Shift+S { screenshot; }
+    Mod+Comma { consume-window-into-column; }
+    Mod+Period { expel-window-from-column; }
 }
 hotkey-overlay {
     skip-at-startup
@@ -659,3 +667,8 @@ output "HDMI-A-1" {
     transform "normal"
     position x=1536 y=0
 }
+
+// Theme colours, written by theme-switch (modules/desktop/theme-switcher).
+// Relative to ~/.config/niri; optional, so niri still starts before the
+// first theme switch. niri reloads it when it changes.
+include "theme.kdl" optional=true
