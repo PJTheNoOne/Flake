@@ -15,7 +15,6 @@
 // from Quickshell's own desktop-entry index rather than a script.
 import QtQml
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -50,7 +49,12 @@ Scope {
     //   [ search ]
     //   #1  below, slot 0
     //   #3  below, slot 1
-    readonly property int rowHeight: 48
+    //
+    // Layout is on the 9×16 cell grid (Theme.cellW × Theme.cellH): each
+    // result is a floating segment 1 cell row tall, with 1 empty cell row
+    // between segments and between the bar and the nearest segment.
+    readonly property int rowHeight: Theme.cellH
+    readonly property int rowGap: Theme.cellH
     readonly property int rowsPerSide: 6
     readonly property var shownRows: {
         if (showingOutput)
@@ -64,12 +68,13 @@ Scope {
     // Rank (index into shownRows) of the selected row.
     property int selected: 0
 
-    // Box background: a picture, blurred, under a wash of the theme's
-    // background colour, all partly transparent so the desktop shows through.
-    readonly property url backgroundImage: Qt.resolvedUrl("assets/launcher-background.png")
-    readonly property real backgroundBlur: 0.4     // 0 = sharp, 1 = strongest
-    readonly property real backgroundTint: 0.45    // theme colour over the picture: 0 = none, 1 = solid
-    readonly property real backgroundOpacity: 0.6  // the whole background: 0 = invisible, 1 = opaque
+    // Backdrop behind the bar and results: the theme's background colour at
+    // this opacity, so the desktop shows through (0 = invisible, 1 = opaque).
+    // It reaches backdropSpacer solid cells past the bar and results on
+    // every side, then dithers out over backdropFade more cells.
+    readonly property real backdropOpacity: 0.95
+    readonly property int backdropSpacer: 1
+    readonly property int backdropFade: 3
 
     // ---- shell commands ----
     // On the Apps tab, text that matches no app is offered as a shell
@@ -145,6 +150,13 @@ Scope {
 
     function close() {
         isOpen = false;
+    }
+
+    // The backdrop is a Canvas, which is only painted while its window is
+    // on screen: repaint it each time the launcher opens.
+    onIsOpenChanged: {
+        if (isOpen)
+            backdrop.requestPaint();
     }
 
     function switchTo(i) {
@@ -461,78 +473,38 @@ Scope {
             onClicked: root.close()
         }
 
-        // Background: grows up and down with the results around the bar.
-        Rectangle {
-            id: box
+        // Backdrop: one panel behind the bar and all the results, reaching
+        // backdropSpacer solid cells past them on every side, then dithering
+        // out (more transparent) over backdropFade cells.
+        DitherPanel {
+            id: backdrop
 
-            readonly property int padding: 12
+            readonly property int marginX: (root.backdropSpacer + root.backdropFade) * Theme.cellW
+            readonly property int marginY: (root.backdropSpacer + root.backdropFade) * Theme.cellH
 
-            anchors.left: search.left
-            anchors.right: search.right
-            anchors.leftMargin: -padding
-            anchors.rightMargin: -padding
-            y: above.y - padding
-            height: below.y + below.height + padding - y
-            radius: 12
-            color: "transparent"
+            x: search.x - marginX
+            width: search.width + 2 * marginX
+            y: above.y - marginY
+            height: below.y + below.height - above.y + 2 * marginY
+            color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, root.backdropOpacity)
+            fadeCols: root.backdropFade
+            fadeRows: root.backdropFade
 
-            // Blurred picture, see-through so the desktop shows behind it
-            ClippingRectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                color: "transparent"
-                opacity: root.backgroundOpacity
-
-                Image {
-                    id: backgroundImage
-                    anchors.fill: parent
-                    source: root.backgroundImage
-                    fillMode: Image.PreserveAspectCrop
-                    sourceSize.width: 1200 // the file is 3000px wide; no need to decode it all
-                    visible: false // drawn through the blur below
-                }
-
-                MultiEffect {
-                    anchors.fill: parent
-                    source: backgroundImage
-                    blurEnabled: true
-                    blur: root.backgroundBlur
-                    blurMax: 32
-                    autoPaddingEnabled: false // keep the blur inside the box's edges
-                }
-
-                // Theme-coloured wash over the picture, so text stays readable
-                Rectangle {
-                    anchors.fill: parent
-                    color: Theme.bg
-                    opacity: root.backgroundTint
-                }
-            }
-
-            // Clicks inside the box must not reach the close-on-click area.
+            // Clicks on the backdrop must not reach the close-on-click area.
             MouseArea {
                 anchors.fill: parent
             }
-
-            // Border, drawn over the picture
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                color: "transparent"
-                border.color: Theme.accent
-                border.width: 2
-            }
         }
 
-        // Even ranks above the bar. Listed bottom-up, so #2 is nearest.
+        // Odd ranks above the bar. Listed bottom-up, so #2 is nearest.
         Column {
             id: above
 
+            x: search.x
             width: search.width
-            anchors.horizontalCenter: search.horizontalCenter
             anchors.bottom: search.top
-            anchors.bottomMargin: root.aboveRows.length ? 8 : 0
-            spacing: 0
+            bottomPadding: root.aboveRows.length ? root.rowGap : 0
+            spacing: root.rowGap
 
             Repeater {
                 model: root.aboveRows.slice().reverse()
@@ -545,32 +517,93 @@ Scope {
             }
         }
 
-        // Search bar, pinned to the centre of the screen.
+        // Search bar: a solid box framed in CP437 double lines, 3 cells tall
+        // (frame, text, frame), snapped to the screen's cell grid. Its colours
+        // are inverted (accent fill, background-coloured text), and the
+        // current tab sits before the prompt in normal colours.
+        //
+        //   ╔═════════════════════════════════════════════════════╗
+        //   ║  Apps > search text   [Windows] [Files] [Themes] ... ║
+        //   ╚═════════════════════════════════════════════════════╝
         Rectangle {
             id: search
 
-            width: parent.width * 0.50
-            height: 44
-            anchors.centerIn: parent
-            radius: 8
-            color: Theme.bg1
+            readonly property int cols: Math.floor(parent.width * 0.5 / Theme.cellW)
+            readonly property color ink: Theme.bg // text and frame on the inverted fill
+
+            width: cols * Theme.cellW
+            height: 3 * Theme.cellH
+            x: Math.floor((parent.width - width) / 2 / Theme.cellW) * Theme.cellW
+            y: Math.floor((parent.height - height) / 2 / Theme.cellH) * Theme.cellH
+            color: Theme.accent
+
+            // Clicks inside the bar must not reach the close-on-click area.
+            MouseArea {
+                anchors.fill: parent
+            }
+
+            CellText {
+                text: "╔" + "═".repeat(Math.max(0, search.cols - 2)) + "╗"
+                color: search.ink
+            }
+            CellText {
+                y: Theme.cellH
+                text: "║"
+                color: search.ink
+            }
+            CellText {
+                x: (search.cols - 1) * Theme.cellW
+                y: Theme.cellH
+                text: "║"
+                color: search.ink
+            }
+            CellText {
+                y: 2 * Theme.cellH
+                text: "╚" + "═".repeat(Math.max(0, search.cols - 2)) + "╝"
+                color: search.ink
+            }
+
+            // Current tab, from column 2: normal colours on the inverted bar,
+            // one blank cell either side of the label.
+            Rectangle {
+                id: currentTab
+
+                x: 2 * Theme.cellW
+                y: Theme.cellH
+                width: (root.provider.label.length + 2) * Theme.cellW
+                height: Theme.cellH
+                color: Theme.bg
+
+                CellText {
+                    x: Theme.cellW
+                    text: root.provider.label
+                    color: Theme.accent
+                }
+            }
+
+            // Prompt, one blank cell after the current tab
+            CellText {
+                id: prompt
+                x: currentTab.x + currentTab.width + Theme.cellW
+                y: Theme.cellH
+                text: ">"
+                color: search.ink
+            }
 
             TextInput {
                 id: input
 
-                anchors.left: parent.left
-                anchors.right: tabs.left
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.leftMargin: 12
-                anchors.rightMargin: 8
-                verticalAlignment: TextInput.AlignVCenter
+                x: prompt.x + 2 * Theme.cellW
+                y: Theme.cellH
+                width: tabs.x - x - Theme.cellW
+                height: Theme.cellH
                 focus: true
-                color: Theme.fg
-                selectionColor: Theme.bg2
-                selectedTextColor: Theme.fg
-                font.family: Theme.font
-                font.pixelSize: 16
+                color: search.ink
+                selectionColor: Theme.bg
+                selectedTextColor: Theme.accent
+                font.family: Theme.cellFont
+                font.pixelSize: Theme.cellH
+                renderType: Text.NativeRendering
                 clip: true
 
                 onTextChanged: {
@@ -581,45 +614,42 @@ Scope {
 
                 Text {
                     anchors.fill: parent
-                    verticalAlignment: Text.AlignVCenter
                     visible: !input.text
                     text: `Search ${root.provider.label.toLowerCase()}…`
-                    color: Theme.muted
+                    color: Qt.rgba(search.ink.r, search.ink.g, search.ink.b, 0.55)
                     font: input.font
+                    renderType: Text.NativeRendering
                 }
             }
 
-            // Provider tabs, at the right end of the bar
+            // The other tabs, at the right end of the bar, as [Label] with a
+            // blank cell between them. Click one to switch to it.
             Row {
                 id: tabs
 
-                anchors.right: parent.right
-                anchors.rightMargin: 6
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 2
+                x: (search.cols - 2) * Theme.cellW - width
+                y: Theme.cellH
+                spacing: Theme.cellW
 
                 Repeater {
                     model: root.providers
 
-                    Rectangle {
+                    // An Item around the text, so the click area is not laid
+                    // out as one of CellText's character cells.
+                    Item {
                         id: tab
 
                         required property var modelData
                         required property int index
-                        readonly property bool current: index === root.providerIndex
 
-                        width: tabLabel.implicitWidth + 16
-                        height: 30
-                        radius: 6
-                        color: current ? Theme.bg2 : "transparent"
+                        visible: index !== root.providerIndex
+                        width: tabText.width
+                        height: Theme.cellH
 
-                        Text {
-                            id: tabLabel
-                            anchors.centerIn: parent
-                            text: tab.modelData.label
-                            color: tab.current ? Theme.accent : Theme.muted
-                            font.family: Theme.font
-                            font.pixelSize: 13
+                        CellText {
+                            id: tabText
+                            text: `[${tab.modelData.label}]`
+                            color: search.ink
                         }
 
                         MouseArea {
@@ -631,15 +661,15 @@ Scope {
             }
         }
 
-        // Odd ranks below the bar, top-down, so #1 is nearest.
+        // Even ranks below the bar, top-down, so #1 is nearest.
         Column {
             id: below
 
+            x: search.x
             width: search.width
-            anchors.horizontalCenter: search.horizontalCenter
             anchors.top: search.bottom
-            anchors.topMargin: 8
-            spacing: 0
+            topPadding: root.rowGap
+            spacing: root.rowGap
 
             Repeater {
                 model: root.belowRows
@@ -650,64 +680,79 @@ Scope {
                 }
             }
 
-            // Output of the last shell command, in place of the results
-            Column {
+            // Output of the last shell command, in place of the results, on
+            // one segment: a status line, then up to rowsPerSide * 3 lines.
+            Rectangle {
                 visible: root.showingOutput
                 width: parent.width
-                spacing: 6
+                height: outputColumn.height
+                color: "transparent" // the backdrop is behind it
 
-                Text {
-                    width: parent.width
-                    leftPadding: 8
-                    rightPadding: 8
-                    elide: Text.ElideRight
-                    text: (root.outputRunning ? "running…" : root.outputExitCode === 0 ? "done" : `exit ${root.outputExitCode}`)
-                        + "  $ " + root.outputCommand
-                    color: !root.outputRunning && root.outputExitCode !== 0 ? Theme.red : Theme.muted
-                    font.family: Theme.font
-                    font.pixelSize: 12
-                }
+                Column {
+                    id: outputColumn
 
-                Flickable {
-                    id: outputScroll
+                    x: Theme.cellW
+                    width: parent.width - 2 * Theme.cellW
 
-                    width: parent.width
-                    height: Math.min(outputView.implicitHeight, root.rowsPerSide * root.rowHeight)
-                    contentHeight: outputView.implicitHeight
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
+                    Text {
+                        width: parent.width
+                        height: Theme.cellH
+                        elide: Text.ElideRight
+                        text: (root.outputRunning ? "running…" : root.outputExitCode === 0 ? "done" : `exit ${root.outputExitCode}`)
+                            + "  $ " + root.outputCommand
+                        color: !root.outputRunning && root.outputExitCode !== 0 ? Theme.red : Theme.muted
+                        font.family: Theme.cellFont
+                        font.pixelSize: Theme.cellH
+                        renderType: Text.NativeRendering
+                    }
 
-                    TextEdit {
-                        id: outputView
+                    Flickable {
+                        id: outputScroll
 
-                        width: outputScroll.width
-                        leftPadding: 8
-                        rightPadding: 8
-                        readOnly: true
-                        selectByMouse: true
-                        activeFocusOnPress: false // keep typing in the search bar
-                        textFormat: TextEdit.PlainText
-                        wrapMode: TextEdit.WrapAnywhere
-                        text: root.outputText || (root.outputRunning ? "" : "(no output)")
-                        color: root.outputText ? Theme.fg : Theme.muted
-                        selectionColor: Theme.bg2
-                        selectedTextColor: Theme.fg
-                        font.family: "monospace"
-                        font.pixelSize: 13
+                        width: parent.width
+                        // Whole lines only, so the segment stays on the grid
+                        height: Math.min(Math.ceil(outputView.implicitHeight / Theme.cellH),
+                                         3 * root.rowsPerSide) * Theme.cellH
+                        contentHeight: outputView.implicitHeight
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
 
-                        // Follow the end of the output as it arrives.
-                        onTextChanged: outputScroll.contentY = Math.max(0, implicitHeight - outputScroll.height)
+                        TextEdit {
+                            id: outputView
+
+                            width: outputScroll.width
+                            readOnly: true
+                            selectByMouse: true
+                            activeFocusOnPress: false // keep typing in the search bar
+                            textFormat: TextEdit.PlainText
+                            wrapMode: TextEdit.WrapAnywhere
+                            text: root.outputText || (root.outputRunning ? "" : "(no output)")
+                            color: root.outputText ? Theme.fg : Theme.muted
+                            selectionColor: Theme.accent
+                            selectedTextColor: Theme.bg
+                            font.family: Theme.cellFont
+                            font.pixelSize: Theme.cellH
+                            renderType: Text.NativeRendering
+
+                            // Follow the end of the output as it arrives.
+                            onTextChanged: outputScroll.contentY = Math.max(0, implicitHeight - outputScroll.height)
+                        }
                     }
                 }
             }
 
-            Text {
+            Rectangle {
                 visible: root.shownRows.length === 0 && !root.showingOutput
-                text: input.text ? "No matches" : "Nothing here"
-                color: Theme.muted
-                font.family: Theme.font
-                font.pixelSize: 13
-                leftPadding: 8
+                width: (emptyText.text.length + 2) * Theme.cellW
+                height: Theme.cellH
+                color: "transparent" // the backdrop is behind it
+
+                CellText {
+                    id: emptyText
+                    x: Theme.cellW
+                    text: input.text ? "No matches" : "Nothing here"
+                    color: Theme.muted
+                }
             }
         }
     }

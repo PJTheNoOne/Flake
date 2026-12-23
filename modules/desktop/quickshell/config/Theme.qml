@@ -56,6 +56,13 @@ Singleton {
 
     readonly property string font: "Protomolecule"
 
+    // The 9×16 cell the launcher is laid out on (docs/rice-design.md): every
+    // size and position is a whole number of cells. cellFont is the IBM VGA
+    // text-mode font, whose glyphs fill exactly one cell at 16px.
+    readonly property string cellFont: "PxPlus IBM VGA 9x16"
+    readonly property int cellW: 9
+    readonly property int cellH: 16
+
     // theme-switch replaces `current` with a rename, which can drop a file
     // watch, so surfaces also call this when they open.
     function reload() {

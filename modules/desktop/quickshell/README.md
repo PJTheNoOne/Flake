@@ -12,6 +12,8 @@ modules/desktop/quickshell/
 │   ├── Launcher.qml          # the launcher window, tabs, keys, IPC
 │   ├── ProviderJobs.qml      # one tab's list building and ranking
 │   ├── ResultRow.qml         # one result row (icon, title, subtitle)
+│   ├── CellText.qml          # text drawn one character per 9×16 cell
+│   ├── DitherPanel.qml       # the backdrop: a panel whose edges dither out
 │   └── Theme.qml             # colours, read live from the theme switcher
 └── scripts/                  # become commands on PATH: edits need a rebuild
     ├── launcher-rank.sh      # fzf matching + fre "recently used" ordering
@@ -214,12 +216,24 @@ Delete that file to reset it.
 The launcher follows the theme switcher with no extra step. `Theme.qml` reads
 `~/.config/theme-switcher/palettes.json` and the active theme from
 `~/.local/state/theme-switcher/current`. It re-reads both every time the launcher opens.
-The font is Protomolecule, the same as waybar.
 
-The box's background is `config/assets/launcher-background.png`, blurred, under a wash
-of the theme's background colour, and partly transparent so the desktop shows through.
-Replace the file to change the picture. The blur, wash and transparency strengths are
-`backgroundBlur`, `backgroundTint` and `backgroundOpacity` near the top of `Launcher.qml`.
+## Look
+
+The launcher is laid out on the 9×16 character cell of IBM VGA text mode
+(see `docs/rice-design.md`): every size and position is a whole number of cells
+(`Theme.cellW`, `Theme.cellH`), and the bar snaps to the screen's cell grid. Its text is
+in "PxPlus IBM VGA 9x16" (`Theme.cellFont`), from `ultimate-oldschool-pc-font-pack`.
+
+- The search bar is a solid box, 3 cells tall, framed in CP437 double lines (`╔═╗ ║ ╚═╝`),
+  in inverted colours (accent fill, dark text). The current tab sits before the `>`
+  prompt in normal colours; the other tabs are `[Label]` at the right end.
+- Results sit on one backdrop behind the bar and all the results: the theme's background
+  colour at `backdropOpacity`. It reaches `backdropSpacer` solid cells past them on every
+  side, then dithers out (4×4 Bayer, one step per cell) over `backdropFade` more cells.
+  All three are near the top of `Launcher.qml`; the panel is `config/DitherPanel.qml`.
+- Each result is one cell row: icon, title, then the subtitle right-justified, with one
+  empty cell row between results. The selected result is inverted.
+
 Like any QML edit, changes show the next time the launcher opens.
 
 ## Adding a tab

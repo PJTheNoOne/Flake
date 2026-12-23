@@ -45,46 +45,64 @@ Rectangle {
         })
     readonly property var glyph: isGlyph ? (glyphs[iconSpec.slice("glyph:".length)] ?? glyphs.file) : null
 
-    width: parent.width
+    readonly property bool isSelected: rank === launcher.selected
+    readonly property string title: row.title ?? ""
+    readonly property string subtitle: row.subtitle ?? ""
+
+    // A floating segment on the 9×16 grid, one cell row tall, spanning the
+    // bar less one cell each side (so it lines up inside the bar's ║ frame):
+    //   1 blank cell, 2 cells of icon, 1 blank, title … subtitle, 1 blank
+    //   ┌──────────────────────────────────────────┐
+    //   │ ic Title                        subtitle │
+    //   └──────────────────────────────────────────┘
+    // The title gets the room it needs first; the subtitle, right-justified,
+    // fills what is left after a 2-cell gap, and is cut short (…) to fit.
+    readonly property int cols: Math.floor(parent.width / Theme.cellW) - 2
+    readonly property int textCols: cols - 5
+    readonly property int titleCols: Math.min(Array.from(title).length, textCols)
+    readonly property int subtitleCols: Math.max(0, textCols - titleCols - 2)
+
+    x: Theme.cellW
+    width: cols * Theme.cellW
     height: launcher.rowHeight
-    radius: 8
-    color: rank === launcher.selected ? Theme.bg2 : "transparent"
+    // Selected: inverted, like a highlighted DOS menu item. Others are
+    // clear: the launcher's backdrop is behind them.
+    color: isSelected ? Theme.accent : "transparent"
 
     Item {
         id: iconBox
 
-        width: 32
-        height: 32
-        anchors.left: parent.left
-        anchors.leftMargin: 8
-        anchors.verticalCenter: parent.verticalCenter
+        x: Theme.cellW
+        width: 2 * Theme.cellW
+        height: Theme.cellH
 
-        IconImage {
-            id: icon
-            anchors.fill: parent
-            source: resultRow.isSwatch ? "" : launcher.iconSource(resultRow.iconSpec)
-            visible: status === Image.Ready
-            asynchronous: true
-        }
-
-        // File rows: a type glyph
-        Text {
+        // 16×16, centred in its 18×16 cells
+        Item {
+            width: 16
+            height: 16
             anchors.centerIn: parent
-            visible: resultRow.isGlyph
-            text: resultRow.glyph ? String.fromCodePoint(resultRow.glyph[0]) : ""
-            color: resultRow.glyph ? resultRow.glyph[1] : Theme.fg
-            font.family: "Symbols Nerd Font Mono"
-            font.pixelSize: 26
-        }
 
-        // Theme rows: four colour swatches
-        ClippingRectangle {
-            anchors.fill: parent
-            visible: resultRow.isSwatch
-            radius: 8
-            color: "transparent"
+            IconImage {
+                id: icon
+                anchors.fill: parent
+                source: resultRow.isSwatch ? "" : launcher.iconSource(resultRow.iconSpec)
+                visible: status === Image.Ready
+                asynchronous: true
+            }
 
+            // File and power rows: a type glyph
+            Text {
+                anchors.centerIn: parent
+                visible: resultRow.isGlyph
+                text: resultRow.glyph ? String.fromCodePoint(resultRow.glyph[0]) : ""
+                color: resultRow.isSelected ? Theme.bg : resultRow.glyph ? resultRow.glyph[1] : Theme.fg
+                font.family: "Symbols Nerd Font Mono"
+                font.pixelSize: 14
+            }
+
+            // Theme rows: four colour swatches, 8×8 each
             Grid {
+                visible: resultRow.isSwatch
                 columns: 2
 
                 Repeater {
@@ -92,57 +110,55 @@ Rectangle {
 
                     Rectangle {
                         required property string modelData
-                        width: 16
-                        height: 16
+                        width: 8
+                        height: 8
                         color: modelData
                     }
                 }
             }
-        }
 
-        // No icon: first letter of the title
-        Rectangle {
-            anchors.fill: parent
-            visible: !icon.visible && !resultRow.isSwatch && !resultRow.isGlyph
-            radius: 8
-            color: Theme.bg1
+            // No icon: first letter of the title
+            Rectangle {
+                anchors.fill: parent
+                visible: !icon.visible && !resultRow.isSwatch && !resultRow.isGlyph
+                color: resultRow.isSelected ? Theme.bg : Theme.bg1
 
-            Text {
-                anchors.centerIn: parent
-                text: (resultRow.row.title ?? "?").charAt(0).toUpperCase()
-                color: Theme.accent
-                font.family: Theme.font
-                font.pixelSize: 16
-                font.bold: true
+                Text {
+                    anchors.centerIn: parent
+                    text: (resultRow.title || "?").charAt(0).toUpperCase()
+                    color: Theme.accent
+                    font.family: Theme.cellFont
+                    font.pixelSize: Theme.cellH
+                    renderType: Text.NativeRendering
+                }
             }
         }
     }
 
-    Column {
-        anchors.left: iconBox.right
-        anchors.leftMargin: 12
-        anchors.right: parent.right
-        anchors.rightMargin: 12
-        anchors.verticalCenter: parent.verticalCenter
+    Text {
+        x: 4 * Theme.cellW
+        width: resultRow.titleCols * Theme.cellW
+        height: Theme.cellH
+        text: resultRow.title
+        color: resultRow.isSelected ? Theme.bg : Theme.fg
+        elide: Text.ElideRight
+        font.family: Theme.cellFont
+        font.pixelSize: Theme.cellH
+        renderType: Text.NativeRendering
+    }
 
-        Text {
-            width: parent.width
-            text: resultRow.row.title ?? ""
-            color: Theme.fg
-            elide: Text.ElideRight
-            font.family: Theme.font
-            font.pixelSize: 15
-        }
-
-        Text {
-            width: parent.width
-            visible: text !== ""
-            text: resultRow.row.subtitle ?? ""
-            color: Theme.muted
-            elide: Text.ElideRight
-            font.family: Theme.font
-            font.pixelSize: 12
-        }
+    Text {
+        x: (resultRow.cols - 1 - resultRow.subtitleCols) * Theme.cellW
+        width: resultRow.subtitleCols * Theme.cellW
+        height: Theme.cellH
+        visible: resultRow.subtitleCols > 0 && text !== ""
+        horizontalAlignment: Text.AlignRight
+        text: resultRow.subtitle
+        color: resultRow.isSelected ? Theme.bg1 : Theme.muted
+        elide: Text.ElideRight
+        font.family: Theme.cellFont
+        font.pixelSize: Theme.cellH
+        renderType: Text.NativeRendering
     }
 
     MouseArea {

@@ -13,6 +13,7 @@
       # davinci-resolve
       blender
       qgis
+      ascii-draw # sketch layouts with box-drawing characters
     ];
   };
 
