@@ -7,6 +7,7 @@
     ./login.nix                         # ly login screen + keyring
     ./idle-lock/idle-lock.nix           # hypridle + hyprlock
     ./audio.nix                         # pipewire
+    ./sudo-mic-mute.nix                 # mute mic while sudo runs
     ./waybar/waybar.nix                 # status bar
     ./quickshell/quickshell.nix         # QML shell: launcher (apps, windows, themes)
     ./ghostty/ghostty.nix               # terminal
