@@ -418,6 +418,8 @@ binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
     
     Alt+Tab { toggle-overview; }
+    // A tap of Super on its own: keyd sends it as F13, which arrives as XF86Tools (niri.nix)
+    XF86Tools hotkey-overlay-title="Overview (tap Super)" { toggle-overview; }
 
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+T { spawn "ghostty"; }

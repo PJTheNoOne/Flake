@@ -12,6 +12,21 @@
   # apps fall back to UTC. Match the TZDIR set in /etc/set-environment.
   systemd.user.services.niri.environment.TZDIR = lib.mkForce "/etc/zoneinfo";
 
+  # Tap Super on its own to open the overview. niri can't bind a bare
+  # modifier, so keyd turns a tap of Super (nothing else pressed) into F13,
+  # while holding it still works as Super for every Mod bind. The default
+  # keymap sends F13 as XF86Tools, which config.kdl binds to toggle-overview.
+  services.keyd = {
+    enable = true;
+    keyboards.default = {
+      ids = [ "*" ];
+      settings.main = {
+        leftmeta = "overload(meta, f13)";
+        rightmeta = "overload(meta, f13)";
+      };
+    };
+  };
+
   xdg.portal = {
     enable = true;
     xdgOpenUsePortal = true;
