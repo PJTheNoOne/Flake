@@ -49,6 +49,13 @@ the key switches to its tab. If it's already on that tab, the key closes the lau
 The launcher opens on the monitor niri has focused. The binds live in
 `../niri/config.kdl`.
 
+### Restarting it
+
+`qs-restart` kills Quickshell and has niri start it again, as `spawn-at-startup` does, so it
+doesn't depend on the terminal you ran it from. Use it when the shell is stuck or broken.
+Quickshell reloads the config live as files change, so a `git switch` or rebase can catch it
+half-changed and leave it broken even once the files are right again.
+
 ## Layout
 
 The search bar sits at the exact centre of the screen and never moves. Results

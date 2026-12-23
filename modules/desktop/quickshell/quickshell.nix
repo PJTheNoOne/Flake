@@ -42,6 +42,19 @@ let
     inheritPath = true; # systemctl, busctl, hyprlock and niri from the system
     text = builtins.readFile ./scripts/launcher-power.sh;
   };
+
+  # Restart Quickshell as a child of niri, the way spawn-at-startup runs it,
+  # so it doesn't depend on (or die with) the terminal you ran this from.
+  # Useful when a live reload caught the config half-changed (a git switch
+  # or rebase) and left it broken.
+  qs-restart = pkgs.writeShellApplication {
+    name = "qs-restart";
+    inheritPath = true; # qs and niri from the session
+    text = ''
+      qs kill >/dev/null 2>&1 || true # nothing to kill is fine
+      niri msg action spawn -- qs
+    '';
+  };
 in
 {
   imports = [ ./shortcuts.nix ]; # extra Apps-tab entries (web apps, commands)
@@ -57,6 +70,7 @@ in
       launcher-files
       launcher-themes
       launcher-power
+      qs-restart
     ];
 
     # btop: opened by the bar's CPU, memory and temperature items. The "TTY"
