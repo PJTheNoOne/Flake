@@ -1,6 +1,13 @@
 # Mute the default microphone while any sudo process is running, then put
 # it back when the last one exits. Only unmutes if this service did the
 # muting, so a mic you muted yourself stays muted.
+#
+# TODO: only `sudo` is watched. Other password prompts don't mute the mic yet:
+#   - su, run0, pkexec, doas: add their names to the pgrep pattern.
+#   - hyprlock (lock screen): add `hyprlock` to the pgrep pattern.
+#   - Graphical polkit prompts: polkit is enabled, but detecting the dialog
+#     means watching whichever polkit agent draws it; pick one first.
+#   - Keyring prompts (gnome-keyring / gcr): possible, but more work.
 { pkgs, ... }:
 let
   watcher = pkgs.writeShellApplication {
