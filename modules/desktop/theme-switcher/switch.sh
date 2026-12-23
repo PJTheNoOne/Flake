@@ -323,6 +323,184 @@ fi
 } | write_atomic "$CONFIG_HOME/gtk-3.0/settings.ini"
 
 # ----------------------------------------------------------------------
+# VS Code
+# ----------------------------------------------------------------------
+
+# The UI follows the palette (workbench.colorCustomizations); code keeps
+# the built-in Default Dark/Light Modern syntax colours. VS Code applies
+# settings.json changes live. Other settings are kept; colorCustomizations
+# is replaced as a whole. A settings.json jq can't parse (one with
+# comments) is left alone.
+VSCODE_SETTINGS="$CONFIG_HOME/Code/User/settings.json"
+
+if [[ "$mode" == "light" ]]; then
+  vscode_theme='Default Light Modern'
+else
+  vscode_theme='Default Dark Modern'
+fi
+
+on_accent="$(text_on "$accent")"
+vscode_colors="$(
+  {
+    cat <<EOF
+foreground $fg
+descriptionForeground $muted
+errorForeground $red
+focusBorder $accent
+icon.foreground $fg
+widget.border $bg2
+textLink.foreground $accent
+textLink.activeForeground $cursor
+progressBar.background $accent
+badge.background $accent
+badge.foreground $on_accent
+button.background $accent
+button.foreground $on_accent
+button.hoverBackground $cursor
+button.secondaryBackground $bg2
+button.secondaryForeground $fg
+activityBar.background $bg1
+activityBar.foreground $fg
+activityBar.inactiveForeground $muted
+activityBar.activeBorder $accent
+activityBar.border $bg2
+activityBarBadge.background $accent
+activityBarBadge.foreground $on_accent
+sideBar.background $bg1
+sideBar.foreground $fg
+sideBar.border $bg2
+sideBarTitle.foreground $fg
+sideBarSectionHeader.background $bg1
+sideBarSectionHeader.foreground $fg
+sideBarSectionHeader.border $bg2
+list.activeSelectionBackground $bg2
+list.activeSelectionForeground $fg
+list.inactiveSelectionBackground $bg2
+list.inactiveSelectionForeground $fg
+list.hoverBackground $bg2
+list.hoverForeground $fg
+list.focusOutline $accent
+list.highlightForeground $accent
+editor.background $bg
+editor.foreground $fg
+editorLineNumber.foreground $muted
+editorLineNumber.activeForeground $fg
+editorCursor.foreground $cursor
+editor.selectionBackground ${accent}55
+editor.inactiveSelectionBackground ${accent}30
+editor.lineHighlightBackground $bg1
+editor.lineHighlightBorder $bg1
+editorIndentGuide.background1 $bg2
+editorIndentGuide.activeBackground1 $muted
+editorWhitespace.foreground $bg2
+editorRuler.foreground $bg2
+editorError.foreground $red
+editorWarning.foreground $yellow
+editorInfo.foreground $blue
+editorGutter.modifiedBackground $yellow
+editorGutter.addedBackground $green
+editorGutter.deletedBackground $red
+editorWidget.background $bg1
+editorWidget.foreground $fg
+editorWidget.border $bg2
+editorSuggestWidget.background $bg1
+editorSuggestWidget.foreground $fg
+editorSuggestWidget.border $bg2
+editorSuggestWidget.selectedBackground $bg2
+editorSuggestWidget.highlightForeground $accent
+editorHoverWidget.background $bg1
+editorHoverWidget.border $bg2
+breadcrumb.background $bg
+breadcrumb.foreground $muted
+breadcrumb.focusForeground $fg
+editorGroup.border $bg2
+editorGroupHeader.tabsBackground $bg1
+editorGroupHeader.tabsBorder $bg2
+tab.activeBackground $bg
+tab.activeForeground $fg
+tab.activeBorderTop $accent
+tab.inactiveBackground $bg1
+tab.inactiveForeground $muted
+tab.hoverBackground $bg2
+tab.border $bg2
+titleBar.activeBackground $bg1
+titleBar.activeForeground $fg
+titleBar.inactiveBackground $bg1
+titleBar.inactiveForeground $muted
+titleBar.border $bg2
+statusBar.background $bg1
+statusBar.foreground $fg
+statusBar.border $bg2
+statusBar.noFolderBackground $bg1
+statusBar.debuggingBackground $orange
+statusBar.debuggingForeground $(text_on "$orange")
+statusBarItem.remoteBackground $accent
+statusBarItem.remoteForeground $on_accent
+panel.background $bg
+panel.border $bg2
+panelTitle.activeForeground $fg
+panelTitle.activeBorder $accent
+panelTitle.inactiveForeground $muted
+input.background $bg
+input.foreground $fg
+input.border $bg2
+input.placeholderForeground $muted
+inputOption.activeBorder $accent
+dropdown.background $bg1
+dropdown.foreground $fg
+dropdown.border $bg2
+quickInput.background $bg1
+quickInput.foreground $fg
+quickInputList.focusBackground $bg2
+quickInputList.focusForeground $fg
+menu.background $bg1
+menu.foreground $fg
+menu.border $bg2
+menu.selectionBackground $bg2
+menu.selectionForeground $fg
+notifications.background $bg1
+notifications.foreground $fg
+notifications.border $bg2
+notificationCenterHeader.background $bg2
+scrollbarSlider.background ${muted}40
+scrollbarSlider.hoverBackground ${muted}60
+scrollbarSlider.activeBackground ${muted}80
+gitDecoration.modifiedResourceForeground $yellow
+gitDecoration.addedResourceForeground $green
+gitDecoration.untrackedResourceForeground $green
+gitDecoration.deletedResourceForeground $red
+gitDecoration.conflictingResourceForeground $orange
+gitDecoration.ignoredResourceForeground $muted
+terminal.background $bg
+terminal.foreground $fg
+terminalCursor.foreground $cursor
+terminal.selectionBackground ${bg2}
+EOF
+    ansi_names=(Black Red Green Yellow Blue Magenta Cyan White)
+    for i in "${!ansi[@]}"; do
+      if (( i < 8 )); then
+        printf 'terminal.ansi%s %s\n' "${ansi_names[$i]}" "${ansi[$i]}"
+      else
+        printf 'terminal.ansiBright%s %s\n' "${ansi_names[$((i - 8))]}" "${ansi[$i]}"
+      fi
+    done
+  } | jq -Rn 'reduce (inputs | split(" ")) as [$key, $value] ({}; .[$key] = $value)'
+)"
+
+if [[ -f "$VSCODE_SETTINGS" ]]; then
+  if vscode_settings="$(
+    jq --argjson colors "$vscode_colors" --arg theme "$vscode_theme" \
+      '.["workbench.colorTheme"] = $theme
+       | .["workbench.colorCustomizations"] = $colors' \
+      "$VSCODE_SETTINGS" 2>/dev/null
+  )"; then
+    printf '%s\n' "$vscode_settings" | write_atomic "$VSCODE_SETTINGS"
+  else
+    echo "VS Code settings.json isn't plain JSON (comments?); left alone." >&2
+  fi
+fi
+
+# ----------------------------------------------------------------------
 # Obsidian
 # ----------------------------------------------------------------------
 
