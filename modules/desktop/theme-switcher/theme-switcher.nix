@@ -1,13 +1,31 @@
-# Theme switcher: `theme-switch <name>` / `theme-switch-menu` recolour ghostty,
-# Qt apps and niri (borders, focus ring, shadow, tabs; niri/config.kdl
-# includes the generated theme.kdl) at runtime from palettes.json, and set
-# the theme's wallpaper through awww when it names one. Quickshell (launcher and bar)
-# reads palettes.json and the active theme itself (quickshell/config/Theme.qml).
+# Theme switcher: `theme-switch <name>` / `theme-switch-menu` recolour, at
+# runtime from palettes.json:
+# - ghostty (and reload it), Qt apps (qt5ct/qt6ct palette);
+# - GTK 4/libadwaita and GTK 3 apps (gtk.css; adw-gtk3 for GTK 3);
+# - niri: borders, focus ring, shadow, tabs (niri/config.kdl includes the
+#   generated theme.kdl);
+# - Obsidian: a CSS snippet in each listed vault;
+# - the wallpaper, through awww, when the theme names one.
+# Quickshell (launcher and bar) reads palettes.json and the active theme
+# itself (quickshell/config/Theme.qml).
+#
+# Live from the repo, so edits apply without a rebuild: theme-switch runs
+# switch.sh from this folder, and palettes.json and obsidian-vaults are
+# linked out of the store. Only runtimeInputs changes need a rebuild.
 { pkgs, ... }:
 
 {
-  home-manager.users.pj = {
+  home-manager.users.pj = { config, ... }:
+  let
+    dir = "${config.home.homeDirectory}/nix/modules/desktop/theme-switcher";
+    live = file: config.lib.file.mkOutOfStoreSymlink "${dir}/${file}";
+  in
+  {
     home.packages = [
+      # GTK 3 theme that takes libadwaita's named colours, so theme-switch's
+      # gtk-3.0/gtk.css recolours GTK 3 apps (GIMP, Inkscape…) like GTK 4 ones.
+      pkgs.adw-gtk3
+
       # Main theme-switching script
       (pkgs.writeShellApplication {
         name = "theme-switch";
@@ -18,9 +36,13 @@
           jq
           glib
           procps # pkill: tells ghostty to reload
+          gawk # hsl(): the accent for Obsidian
         ];
 
-        text = builtins.readFile ./switch.sh;
+        # The repo's switch.sh, not a store copy of it.
+        text = ''
+          exec bash ${dir}/switch.sh "$@"
+        '';
       })
 
       # Interactive theme selector: the Quickshell launcher's Themes tab
@@ -33,8 +55,8 @@
       })
     ];
 
-    xdg.configFile."theme-switcher/palettes.json".source =
-      ./palettes.json;
+    xdg.configFile."theme-switcher/palettes.json".source = live "palettes.json";
+    xdg.configFile."theme-switcher/obsidian-vaults".source = live "obsidian-vaults";
 
     qt = {
       enable = true;
