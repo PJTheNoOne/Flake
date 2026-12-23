@@ -11,8 +11,7 @@ overview {
     }
 }
 spawn-at-startup "hypridle"
-spawn-at-startup "waybar" // Bar
-spawn-at-startup "qs" // Quickshell (launcher)
+spawn-at-startup "qs" // Quickshell (launcher, and the bar shown in the overview)
 spawn-at-startup "awww-daemon" // Wallpaper
 //spawn-at-startup "xwayland-satellite"
 

@@ -1,5 +1,6 @@
-# Fonts: every Nerd Font (used by waybar icons) + Protomolecule (used by ghostty)
-# + the oldschool PC fonts (CP437 "PxPlus IBM VGA 9x16", used by the launcher).
+# Fonts: every Nerd Font (icons in the Quickshell bar and launcher) + Protomolecule
+# (used by ghostty) + the oldschool PC fonts (CP437 "PxPlus IBM VGA 9x16", the
+# Quickshell UI font).
 { lib, pkgs, ... }:
 {
   fonts.packages = builtins.filter lib.attrsets.isDerivation (builtins.attrValues pkgs.nerd-fonts)

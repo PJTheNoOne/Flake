@@ -8,11 +8,10 @@
     ./idle-lock/idle-lock.nix           # hypridle + hyprlock
     ./audio.nix                         # pipewire
     ./sudo-mic-mute.nix                 # mute mic while sudo runs
-    ./waybar/waybar.nix                 # status bar
-    ./quickshell/quickshell.nix         # QML shell: launcher (apps, windows, themes)
+    ./quickshell/quickshell.nix         # QML shell: launcher + status bar (shown in the overview)
     ./ghostty/ghostty.nix               # terminal
     ./file-manager.nix                  # nautilus
     ./fonts.nix
-    ./theme-switcher/theme-switcher.nix # runtime colour themes for ghostty/waybar/qt
+    ./theme-switcher/theme-switcher.nix # runtime colour themes for ghostty/qt/quickshell
   ];
 }

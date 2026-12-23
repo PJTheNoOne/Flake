@@ -58,11 +58,7 @@ fg="$(get_color fg)"
 muted="$(get_color muted)"
 
 red="$(get_color red)"
-orange="$(get_color orange)"
-yellow="$(get_color yellow)"
-green="$(get_color green)"
 cyan="$(get_color cyan)"
-blue="$(get_color blue)"
 purple="$(get_color purple)"
 accent="$(get_color accent)"
 
@@ -71,37 +67,8 @@ mapfile -t ansi < <(
     '.themes[$theme].ansi[]' "$PALETTE_FILE"
 )
 
-# ----------------------------------------------------------------------
-# Waybar
-# ----------------------------------------------------------------------
-
-{
-  printf '@define-color bg_dim %s;\n' "$bg"
-  printf '@define-color bg0 %s;\n' "$bg"
-  printf '@define-color bg1 %s;\n' "$bg1"
-  printf '@define-color bg3 %s;\n' "$bg2"
-
-  printf '@define-color bg_diff_red %s;\n' "$bg1"
-  printf '@define-color bg_visual_red %s;\n' "$bg2"
-  printf '@define-color bg_diff_blue %s;\n' "$bg2"
-
-  printf '@define-color fg0 %s;\n' "$fg"
-  printf '@define-color red %s;\n' "$red"
-  printf '@define-color orange %s;\n' "$orange"
-  printf '@define-color green %s;\n' "$green"
-  printf '@define-color blue %s;\n' "$blue"
-  printf '@define-color gray2 %s;\n' "$muted"
-
-  printf '@define-color fujiWhite %s;\n' "$fg"
-  printf '@define-color sumiInk1 %s;\n' "$bg"
-  printf '@define-color boatYellow2 %s;\n' "$yellow"
-  printf '@define-color surimiOrange %s;\n' "$orange"
-} | write_atomic "$CONFIG_HOME/waybar/theme.css"
-
-# Waybar SIGUSR2 reloads the bar with its updated configuration/style.
-if pgrep -x waybar >/dev/null 2>&1; then
-  pkill -USR2 -x waybar || true
-fi
+# Quickshell (launcher and bar) reads palettes.json and the state file
+# written at the end itself, so it needs nothing generated here.
 
 # ----------------------------------------------------------------------
 # Ghostty

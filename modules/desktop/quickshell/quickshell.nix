@@ -1,5 +1,6 @@
-# Quickshell: the desktop shell, written in QML. For now it is the launcher
-# (apps, windows, files, themes and power; see config/Launcher.qml).
+# Quickshell: the desktop shell, written in QML. It is the launcher (apps,
+# windows, files, themes and power; see config/Launcher.qml) and the status
+# bar, which shows while niri's overview is open (config/Bar.qml).
 #
 # config/ is linked "live" (out of store) into ~/.config/quickshell, and
 # Quickshell reloads QML as you save it, so edits apply without a rebuild.
@@ -45,9 +46,13 @@ in
 {
   imports = [ ./shortcuts.nix ]; # extra Apps-tab entries (web apps, commands)
 
+  # The bar's battery item reads UPower (shown only on machines with a battery).
+  services.upower.enable = true;
+
   home-manager.users.pj = { config, ... }: {
     home.packages = [
       pkgs.quickshell
+      pkgs.btop # opened by the bar's CPU, memory and temperature items
       launcher-rank
       launcher-windows
       launcher-files

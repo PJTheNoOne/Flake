@@ -4,6 +4,10 @@
 // step per cell, so the fade stays on the 9×16 grid. With 3 cells the steps
 // are 75%, 50%, 25% of the pixels, like CP437's ▓ ▒ ░ but with no gap
 // column. In the corners the thinner of the two fades wins.
+//
+// Each band of cells with one coverage is filled with a repeating 4×4
+// pattern (the Bayer tile cut at that coverage), anchored to the canvas
+// origin, so a paint is a few dozen fills, not one per pixel.
 import QtQuick
 
 Canvas {
@@ -38,6 +42,20 @@ Canvas {
         return index >= steps ? 1 : (index + 1) / (steps + 1);
     }
 
+    // [start, end, coverage] spans along one axis `total` px long: the fade
+    // cells from each edge inwards, and the solid middle.
+    function spans(total, cell, steps) {
+        const fade = Math.min(steps * cell, Math.floor(total / 2));
+        const out = [];
+        for (let i = 0; i * cell < fade; i++)
+            out.push([i * cell, Math.min((i + 1) * cell, fade), coverage(i, steps)]);
+        if (total - 2 * fade > 0)
+            out.push([fade, total - fade, 1]);
+        for (let i = Math.ceil(fade / cell) - 1; i >= 0; i--)
+            out.push([total - Math.min((i + 1) * cell, fade), total - i * cell, coverage(i, steps)]);
+        return out;
+    }
+
     onPaint: {
         const ctx = getContext("2d");
         const w = Math.floor(width), h = Math.floor(height);
@@ -45,37 +63,33 @@ Canvas {
         if (w <= 0 || h <= 0)
             return;
 
-        const fadeW = Math.min(fadeCols * Theme.cellW, Math.floor(w / 2));
-        const fadeH = Math.min(fadeRows * Theme.cellH, Math.floor(h / 2));
+        // One fill style per coverage: the plain colour for solid, else a
+        // 4×4 tile with the pixels whose threshold is below the coverage.
+        const styles = {};
+        const styleFor = cov => {
+            if (cov >= 1)
+                return panel.color;
+            if (!styles[cov]) {
+                const tile = ctx.createImageData(4, 4);
+                const rgba = [panel.color.r, panel.color.g, panel.color.b, panel.color.a].map(v => Math.round(v * 255));
+                for (let y = 0; y < 4; y++) {
+                    for (let x = 0; x < 4; x++) {
+                        if (bayer[y][x] < cov * 16)
+                            for (let c = 0; c < 4; c++)
+                                tile.data[(y * 4 + x) * 4 + c] = rgba[c];
+                    }
+                }
+                styles[cov] = ctx.createPattern(tile, "repeat");
+            }
+            return styles[cov];
+        };
 
-        // Coverage per column, from the nearer left or right edge
-        const columnCoverage = [];
-        for (let x = 0; x < w; x++)
-            columnCoverage.push(coverage(Math.floor(Math.min(x, w - 1 - x) / Theme.cellW), fadeCols));
-
-        ctx.fillStyle = color;
-        ctx.beginPath();
-
-        // The solid middle, as one rectangle
-        ctx.rect(fadeW, fadeH, w - 2 * fadeW, h - 2 * fadeH);
-
-        // Every lit fade pixel goes into the same path, filled once.
-        for (let y = 0; y < h; y++) {
-            const rowCoverage = coverage(Math.floor(Math.min(y, h - 1 - y) / Theme.cellH), fadeRows);
-            const pattern = bayer[y % 4];
-            const inMiddleRows = y >= fadeH && y < h - fadeH;
-
-            for (let x = 0; x < w; x++) {
-                // Middle rows: only the left and right fades, not the solid part
-                if (inMiddleRows && x === fadeW)
-                    x = w - fadeW;
-                if (x >= w)
-                    break;
-                const threshold = Math.min(rowCoverage, columnCoverage[x]) * 16;
-                if (pattern[x % 4] < threshold)
-                    ctx.rect(x, y, 1, 1);
+        const columns = spans(w, Theme.cellW, fadeCols);
+        for (const [y0, y1, rowCov] of spans(h, Theme.cellH, fadeRows)) {
+            for (const [x0, x1, colCov] of columns) {
+                ctx.fillStyle = styleFor(Math.min(rowCov, colCov));
+                ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
             }
         }
-        ctx.fill();
     }
 }

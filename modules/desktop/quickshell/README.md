@@ -1,7 +1,7 @@
-# Quickshell launcher
+# Quickshell launcher and bar
 
-A dmenu-style launcher built on [Quickshell](https://quickshell.org) (0.3.2) for niri.
-It replaced fuzzel. It's the first piece of a full Quickshell desktop shell.
+A dmenu-style launcher and a status bar built on [Quickshell](https://quickshell.org)
+(0.3.2) for niri. They replaced fuzzel and waybar.
 
 ```
 modules/desktop/quickshell/
@@ -9,6 +9,11 @@ modules/desktop/quickshell/
 ├── shortcuts.nix             # your own Apps-tab entries (web apps, commands)
 ├── config/                   # QML, linked live: saving reloads it, no rebuild needed
 │   ├── shell.qml             # entry point: lists every shell surface
+│   ├── Bar.qml               # the status bar, shown in niri's overview (see "Bar" below)
+│   ├── BarItem.qml           # one bar item: icon + text, inverted for emphasis
+│   ├── Mixer.qml             # a mixer popup (output or input): devices, master and per-app levels
+│   ├── VolumeSlider.qml      # one mixer row: icon, name, slider, level meter
+│   ├── Niri.qml              # niri's workspaces, windows and overview state, from its event stream
 │   ├── Launcher.qml          # the launcher window, tabs, keys, IPC
 │   ├── ProviderJobs.qml      # one tab's list building and ranking
 │   ├── ResultRow.qml         # one result row (icon, title, subtitle)
@@ -283,6 +288,88 @@ qs ipc show                         # list everything callable
 ```
 
 `<tab>` is a provider `id`: `apps`, `windows`, `files`, `themes` or `power`.
+
+## Bar
+
+A status bar one cell row tall across the top of every screen. It's hidden while you work
+and appears:
+
+- while niri's overview is open (tap <kbd>Super</kbd> or <kbd>Alt</kbd>+<kbd>Tab</kbd>), on top
+  of the zoomed-out workspaces
+- while the launcher is open
+- when the pointer touches the top edge of a screen, on that screen, until the pointer leaves
+  the bar (`hoverLinger` in `Bar.qml`, 400 ms)
+
+It reserves no space, so windows keep the full screen. The bar's windows stay mapped all the
+time and only their contents fade out, so it shows instantly. While hidden, each window takes
+input only in its top pixel row. That row is what notices the pointer, and it means a click
+on the very top pixel of a window goes to the bar, not the window.
+
+```
+☕  1 ic ic  [2 ic]  [3]  Window title     Tue 22 Dec  14:05     ic ic  vol  mic  net  bt  cpu  mem  temp
+keep-awake, workspaces    active window   clock (centred)        tray   status
+```
+
+- **Coffee cup** (far left): click to keep the machine awake. It's yellow while on. This
+  holds a logind idle inhibitor (`systemd-inhibit`), which stops hypridle's lock and suspend.
+  It stays on while the bar is hidden, until you click it again or Quickshell reloads.
+- **Workspaces** on that screen, each with an icon per open window in layout order (columns
+  left to right, floating windows last). The active one is inverted, the others are
+  `[n ic ic]`, muted when empty and red when urgent. Click a workspace to go to it, or a
+  window icon to focus that window. A window with no icon shows its app ID's first letter.
+- **Window title**: that screen's active window, between the workspaces and the clock.
+- **Clock**: centred on the screen, and inverted as the bar's main element.
+- **Tray** icons: click, right-click for the menu, middle-click, scroll.
+- **Brightness** (only with a backlight): scroll to change.
+- **Volume / mic**: scroll to change, right-click to mute, click for its mixer (below).
+- **Network**: Wi-Fi name, or an ethernet icon. It's red with `offline` when nothing is
+  connected. Click for `nmtui`.
+- **Bluetooth**: the number of connected devices. Click for `bluetui`, right-click to turn
+  the adapter on or off.
+- **CPU, memory, temperature**: sampled every 2 s, all the time, so they're current when the
+  bar shows. Memory turns red at 90 %, temperature at 80 °. Click for `btop`.
+- **Battery** (only with one): orange at 30 %, red at 15 %, unless charging.
+
+It follows `docs/rice-design.md` like the launcher: one backdrop in the theme's background
+colour with a solid spacer cell, then a dither over 3 cells (only the bottom fade is on screen),
+emphasis by inverted colours, and every item on the 9×16 grid.
+
+### Mixers
+
+Click the volume item for the output mixer, or the mic item for the input mixer. Each opens
+under its own item (`config/Mixer.qml`) and closes on <kbd>Esc</kbd>, a click outside it, or
+another click on the item. Right-click either item to mute or unmute the default output or
+input without opening anything.
+
+```
+Output ─────────────────────────────          Input ──────────────────────────────
+ Ryzen HD Audio Controller   ← default         Wireless MICRO   ← default
+ Navi 31 HDMI/DP Audio       ← click to pick   Webcam C260
+ ic Speakers  [■■■■■■■■·······]  50%           ic Microphone [■■■■■■■■■■■■■■] 100%
+Apps ───────────────────────────────          Apps recording ─────────────────────
+ ic Spotify   [■■■■■■■■■■■■■■■] 100%           (apps using the mic)
+```
+
+- Pick a device to make it the default output or input. New streams go to it.
+- Each slider row (`config/VolumeSlider.qml`): click or drag the track to set the level,
+  scroll anywhere on the row (2 % a notch), click the icon or name to mute. The track fills
+  whole cells. While sound plays, a green level meter runs along its bottom 2 pixel rows.
+  Meters run only while the mixer is open, and apps that don't label their audio channels
+  (Spotify) get none: Quickshell's meter logs an error per audio buffer for those.
+- Everything comes from Quickshell's Pipewire service (`Quickshell.Services.Pipewire`): the
+  device and stream lists, default devices, volume, mute and the level meters
+  (`PwNodePeakMonitor`). The QML only draws it, so no mixer app is needed.
+
+```sh
+qs ipc call bar toggle   # keep it on screen outside the overview / let it hide again
+qs ipc call bar show
+qs ipc call bar hide
+qs ipc call bar mixer output   # open/close the output mixer on the focused screen
+qs ipc call bar mixer input    # ... the input mixer (bind either to a key if you like)
+```
+
+Workspaces, windows and the overview state come from `niri msg --json event-stream`
+(`config/Niri.qml`), so nothing polls niri.
 
 ## Running and debugging
 

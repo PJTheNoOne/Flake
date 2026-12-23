@@ -2,5 +2,10 @@
 import Quickshell
 
 ShellRoot {
-    Launcher {}
+    Launcher {
+        id: launcher
+    }
+    Bar {
+        launcherOpen: launcher.isOpen
+    }
 }

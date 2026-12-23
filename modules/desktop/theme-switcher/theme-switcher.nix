@@ -1,6 +1,6 @@
-# Theme switcher: `theme-switch <name>` / `theme-switch-menu` recolour ghostty,
-# waybar and Qt apps at runtime from palettes.json. Quickshell reads
-# palettes.json and the active theme itself (quickshell/config/Theme.qml).
+# Theme switcher: `theme-switch <name>` / `theme-switch-menu` recolour ghostty
+# and Qt apps at runtime from palettes.json. Quickshell (launcher and bar)
+# reads palettes.json and the active theme itself (quickshell/config/Theme.qml).
 { pkgs, ... }:
 
 {
@@ -14,7 +14,6 @@
           coreutils
           gnugrep
           jq
-          procps
           glib
         ];
 
