@@ -523,7 +523,7 @@ Scope {
         // current tab sits before the prompt in normal colours.
         //
         //   ╔═════════════════════════════════════════════════════╗
-        //   ║  Apps > search text   [Windows] [Files] [Themes] ... ║
+        //   ║  Apps > search text  >[Windows] [Files] [Themes] ... ║   (> marks the tab Tab goes to)
         //   ╚═════════════════════════════════════════════════════╝
         Rectangle {
             id: search
@@ -629,7 +629,7 @@ Scope {
 
                 x: (search.cols - 2) * Theme.cellW - width
                 y: Theme.cellH
-                spacing: Theme.cellW
+                spacing: 0 // each tab carries its own leading cell
 
                 Repeater {
                     model: root.providers
@@ -641,6 +641,9 @@ Scope {
 
                         required property var modelData
                         required property int index
+                        // The tab Tab goes to: marked ">" in its leading cell,
+                        // which is blank on the others, so nothing shifts.
+                        readonly property bool isNext: index === (root.providerIndex + 1) % root.providers.length
 
                         visible: index !== root.providerIndex
                         width: tabText.width
@@ -648,7 +651,7 @@ Scope {
 
                         CellText {
                             id: tabText
-                            text: `[${tab.modelData.label}]`
+                            text: `${tab.isNext ? ">" : " "}[${tab.modelData.label}]`
                             color: search.ink
                         }
 

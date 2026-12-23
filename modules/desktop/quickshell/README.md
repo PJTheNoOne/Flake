@@ -13,6 +13,8 @@ modules/desktop/quickshell/
 │   ├── BarItem.qml           # one bar item: icon + text, inverted for emphasis
 │   ├── Mixer.qml             # a mixer popup (output or input): devices, master and per-app levels
 │   ├── VolumeSlider.qml      # one mixer row: icon, name, slider, level meter
+│   ├── ReloadPopup.qml       # replaces Quickshell's reload popup with a themed one
+│   ├── Notifications.qml     # notification server and popups (replaces mako)
 │   ├── Niri.qml              # niri's workspaces, windows and overview state, from its event stream
 │   ├── Launcher.qml          # the launcher window, tabs, keys, IPC
 │   ├── ProviderJobs.qml      # one tab's list building and ranking
@@ -59,7 +61,7 @@ fan out from it, alternating below and above, with the best match nearest the ba
 ```
 
 Up to 6 results show on each side (12 in total). There's no scrolling: type more
-to narrow the list. The tabs sit at the right end of the search bar.
+to narrow the list. The tabs sit at the right end of the search bar; a `>` marks the one <kbd>Tab</kbd> goes to.
 
 ## Keys inside the launcher
 
@@ -231,7 +233,7 @@ in "PxPlus IBM VGA 9x16" (`Theme.cellFont`), from `ultimate-oldschool-pc-font-pa
 
 - The search bar is a solid box, 3 cells tall, framed in CP437 double lines (`╔═╗ ║ ╚═╝`),
   in inverted colours (accent fill, dark text). The current tab sits before the `>`
-  prompt in normal colours; the other tabs are `[Label]` at the right end.
+  prompt in normal colours; the other tabs are `[Label]` at the right end, with `>` before the one <kbd>Tab</kbd> goes to.
 - Results sit on one backdrop behind the bar and all the results: the theme's background
   colour at `backdropOpacity`. It reaches `backdropSpacer` solid cells past them on every
   side, then dithers out (4×4 Bayer, one step per cell) over `backdropFade` more cells.
@@ -371,12 +373,35 @@ qs ipc call bar mixer input    # ... the input mixer (bind either to a key if yo
 Workspaces, windows and the overview state come from `niri msg --json event-stream`
 (`config/Niri.qml`), so nothing polls niri.
 
+## Notifications
+
+`config/Notifications.qml` makes Quickshell the notification server
+(`org.freedesktop.Notifications`), replacing mako. Up to 5 popups stack in the
+top-right corner of the focused screen, newest first, on one dithered backdrop.
+Each has an inverted header (icon, app name, time; red when critical), then the
+summary, the body, an image, and the app's extra actions as `[Text]`.
+
+- Images: the notification's image, or its app icon when that icon is a file. niri
+  sends its screenshot that way, so "Screenshot captured" shows the screenshot full width.
+- Left-click runs the app's default action. If there isn't one, it focuses the app's
+  window through niri, matching the desktop entry or app name against window app IDs.
+  If there's no window but there is an image file, it opens the file (niri screenshots).
+- Right-click dismisses. Hovering pauses the timeout (the app's, else 6 s).
+  Critical notifications stay until they're dismissed.
+
+Test one with `gdbus call --session --dest org.freedesktop.Notifications --object-path
+/org/freedesktop/Notifications --method org.freedesktop.Notifications.Notify app 0 "" Summary Body '[]' '{}' 5000`.
+
 ## Running and debugging
 
 - niri starts `qs` at login (`spawn-at-startup` in `config.kdl`). To start it by hand:
   `niri msg action spawn -- qs`.
-- QML edits under `config/` apply as soon as you save. Script and `.nix` edits need
-  `nixos-rebuild switch`.
+- QML edits under `config/` apply as soon as you save. Each reload shows a framed box in the
+  top-right corner (`config/ReloadPopup.qml`): "Quickshell reloaded" for 1.5 s, or a red
+  "Reload failed" with the error, which stays until clicked. A failed reload keeps the old
+  config running. Editors that save by replacing the file can stop Quickshell noticing
+  later saves; restart it (`qs kill`, then `niri msg action spawn -- qs`) if edits stop applying.
+- Script and `.nix` edits need `nixos-rebuild switch`.
 - To run a copy from the repo for testing: `qs -p ~/nix/modules/desktop/quickshell/config`.
 - Logs: `qs log`. Running instances: `qs list`. Stop it: `qs kill`.
 - If a key does nothing, `qs` probably isn't running. Check with `qs list`.

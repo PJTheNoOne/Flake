@@ -162,28 +162,49 @@ Scope {
     Process {
         running: true
         command: ["sh", "-c", `
-            temp=/sys/class/thermal/thermal_zone0/temp
+            # CPU temperature sensors, the hottest of which is shown. On AMD
+            # that's the core dies (Tccd1, Tccd2...), as btop shows: Tctl,
+            # temp1, is a fan-control value that reads ~10 °C high. Without
+            # CCD sensors, temp1 (Tctl, or Intel's package temperature).
+            temps=""
             for h in /sys/class/hwmon/hwmon*; do
                 case "$(cat "$h/name" 2>/dev/null)" in
-                    k10temp|zenpower|coretemp|cpu_thermal) temp="$h/temp1_input"; break ;;
+                    k10temp|zenpower|coretemp|cpu_thermal)
+                        for l in "$h"/temp*_label; do
+                            case "$(cat "$l" 2>/dev/null)" in
+                                Tccd*) temps="$temps $(echo "$l" | sed 's/_label$/_input/')" ;;
+                            esac
+                        done
+                        [ -n "$temps" ] || temps="$h/temp1_input"
+                        break ;;
                 esac
             done
+            [ -n "$temps" ] || temps=/sys/class/thermal/thermal_zone0/temp
             bl=$(ls -d /sys/class/backlight/* 2>/dev/null | head -n 1)
             read_cpu() {
                 read -r _ u n s i w q sq st _ < /proc/stat
                 total=$((u + n + s + i + w + q + sq + st)); idle=$((i + w))
             }
+            hottest() {
+                cat $temps 2>/dev/null | sort -n | tail -n 1
+            }
             read_cpu; pt=$total; pi=$idle
-            sleep 0.3
             while :; do
+                # Four temperature readings over the 2 s, and the lower
+                # middle one is shown: the CCD sensors jump for a moment on
+                # any burst of work, which would make the number flicker.
+                ts=""
+                for k in 1 2 3 4; do
+                    ts="$ts $(hottest)"
+                    sleep 0.5
+                done
+                t=$(printf '%s\n' $ts | sort -n | sed -n 2p); [ -n "$t" ] || t=0; t=$((t / 1000))
                 read_cpu
                 dt=$((total - pt)); di=$((idle - pi)); pt=$total; pi=$idle
                 cpu=0; [ "$dt" -gt 0 ] && cpu=$((100 * (dt - di) / dt))
                 mem=$(awk '/^MemTotal:/ { t = $2 } /^MemAvailable:/ { a = $2 } END { printf "%d", 100 * (t - a) / t }' /proc/meminfo)
-                t=$(($(cat "$temp" 2>/dev/null || echo 0) / 1000))
                 b=-1; [ -n "$bl" ] && b=$((100 * $(cat "$bl/brightness") / $(cat "$bl/max_brightness")))
                 echo "$cpu $mem $t $b"
-                sleep 2
             done`]
 
         stdout: SplitParser {

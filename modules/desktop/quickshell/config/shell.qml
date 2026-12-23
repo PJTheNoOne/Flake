@@ -8,4 +8,6 @@ ShellRoot {
     Bar {
         launcherOpen: launcher.isOpen
     }
+    ReloadPopup {}
+    Notifications {}
 }

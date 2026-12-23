@@ -45,7 +45,8 @@
       playerctl
       brightnessctl
       #swaylock
-      mako
+      # Notifications: Quickshell is the notification server
+      # (quickshell/config/Notifications.qml), so no mako.
 
       xdg-desktop-portal-gtk
       xdg-desktop-portal-gnome
