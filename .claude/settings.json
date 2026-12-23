@@ -9,7 +9,11 @@
       "Bash(git branch *)",
       "Bash(git stash *)",
       "Bash(git cherry-pick *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "mcp__claude_ai_Claude_Docs__batch",
+      "mcp__claude_ai_Claude_Docs__guide",
+      "mcp__claude_ai_Claude_Docs__update",
+      "Bash(git add *)"
     ]
   }
 }
