@@ -8,7 +8,9 @@
 # - the wallpaper, through awww, when the theme names one.
 #
 # `theme-from-images` makes a theme (palette + wallpaper) from each image in
-# themes/: drop an image there and run it (from-images.py has the details).
+# themes/ (from-images.py has the details). A user service watches the
+# folder and runs it whenever an image is added, replaced or removed, so
+# dropping a picture (or GIF, or video) there is enough.
 # Quickshell (launcher and bar) reads palettes.json and the active theme
 # itself (quickshell/config/Theme.qml).
 #
@@ -23,6 +25,39 @@
   let
     dir = "${config.home.homeDirectory}/nix/modules/desktop/theme-switcher";
     live = file: config.lib.file.mkOutOfStoreSymlink "${dir}/${file}";
+
+    # A theme from each image in themes/: ImageMagick extracts the palette,
+    # from-images.py builds the theme into palettes.json. ffmpeg turns
+    # videos into GIFs; notify-send announces new themes.
+    theme-from-images = pkgs.writeShellApplication {
+      name = "theme-from-images";
+      runtimeInputs = with pkgs; [ imagemagick python3 ffmpeg-headless libnotify ];
+      text = ''
+        exec python3 -I ${dir}/from-images.py "$@"
+      '';
+    };
+
+    # Runs theme-from-images at login, then each time themes/ changes. It
+    # waits until the folder has been quiet for 2 s, so a large copy, or
+    # several files at once, is one run. Its own writes (palettes.json,
+    # originals/) are outside the watched folder or in it only as renames
+    # that settle within one run.
+    theme-from-images-watch = pkgs.writeShellApplication {
+      name = "theme-from-images-watch";
+      runtimeInputs = [ pkgs.inotify-tools theme-from-images ];
+      text = ''
+        themes=${dir}/themes
+        mkdir -p "$themes"
+        # </dev/null: nothing it runs (ffmpeg) may read the event stream
+        theme-from-images --notify </dev/null || true
+        inotifywait --monitor --quiet --event close_write --event moved_to \
+            --event moved_from --event delete "$themes" |
+          while read -r _; do
+            while read -r -t 2 _; do :; done # until 2 s without changes
+            theme-from-images --notify </dev/null || true
+          done
+      '';
+    };
   in
   {
     home.packages = [
@@ -49,15 +84,7 @@
         '';
       })
 
-      # A theme from each image in themes/: ImageMagick extracts the
-      # palette, from-images.py builds the theme into palettes.json.
-      (pkgs.writeShellApplication {
-        name = "theme-from-images";
-        runtimeInputs = with pkgs; [ imagemagick python3 ];
-        text = ''
-          exec python3 -I ${dir}/from-images.py "$@"
-        '';
-      })
+      theme-from-images
 
       # Interactive theme selector: the Quickshell launcher's Themes tab
       (pkgs.writeShellApplication {
@@ -68,6 +95,15 @@
         '';
       })
     ];
+
+    systemd.user.services.theme-from-images = {
+      Unit.Description = "Make themes from images added to theme-switcher/themes";
+      Service = {
+        ExecStart = "${theme-from-images-watch}/bin/theme-from-images-watch";
+        Restart = "on-failure";
+      };
+      Install.WantedBy = [ "default.target" ];
+    };
 
     xdg.configFile."theme-switcher/palettes.json".source = live "palettes.json";
     xdg.configFile."theme-switcher/obsidian-vaults".source = live "obsidian-vaults";

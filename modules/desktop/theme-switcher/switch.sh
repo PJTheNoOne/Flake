@@ -138,6 +138,11 @@ fi
   printf '        color "%s80"\n' "$accent"
   printf '    }\n'
   printf '}\n'
+  # The overview's backdrop, where the wallpaper doesn't cover it (or the
+  # theme has none).
+  printf 'overview {\n'
+  printf '    backdrop-color "%s"\n' "$bg"
+  printf '}\n'
 } | write_atomic "$CONFIG_HOME/niri/theme.kdl"
 
 # ----------------------------------------------------------------------
@@ -149,12 +154,16 @@ fi
 wallpaper="$(jq -r --arg theme "$theme" \
   '.themes[$theme].wallpaper // empty' "$PALETTE_FILE")"
 wallpaper="${wallpaper/#\~/$HOME}"
+# Optional: "wallpaperFilter": "Nearest" (pixel art: hard edges when awww
+# enlarges it) or Bilinear | CatmullRom | Mitchell | Lanczos3 (awww's default).
+wallpaper_filter="$(jq -r --arg theme "$theme" \
+  '.themes[$theme].wallpaperFilter // empty' "$PALETTE_FILE")"
 
 if [[ -n "$wallpaper" ]]; then
   if [[ ! -f "$wallpaper" ]]; then
     echo "Wallpaper not found: $wallpaper" >&2
   elif command -v awww >/dev/null 2>&1; then
-    awww img "$wallpaper" >/dev/null 2>&1 ||
+    awww img ${wallpaper_filter:+--filter "$wallpaper_filter"} "$wallpaper" >/dev/null 2>&1 ||
       echo "awww could not set the wallpaper (is awww-daemon running?)" >&2
   fi
 fi

@@ -34,3 +34,7 @@ common/pi/*
 
 # Python bytecode
 __pycache__/
+
+# Theme wallpapers (images, GIFs, videos): big, and kept outside git.
+# A copy lives in ~/Documents/BookAndQuill/Art/Desktop.
+modules/desktop/theme-switcher/themes/

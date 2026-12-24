@@ -17,9 +17,9 @@ spawn-at-startup "awww-daemon" // Wallpaper
 //spawn-at-startup "xwayland-satellite"
 
 layer-rule {
-    // This is for swaybg; change for other wallpaper tools.
-    // Find the right namespace by running niri msg layers.
-    match namespace="swww-daemon"
+    // The wallpaper (awww) also fills the overview's backdrop, behind the
+    // zoomed-out workspaces. Find a tool's namespace with `niri msg layers`.
+    match namespace="^awww-daemon$"
     place-within-backdrop true
 }
 
