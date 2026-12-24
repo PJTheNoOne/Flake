@@ -1,4 +1,3 @@
-
 {
   "themes": {
     "tokyo-night": {
@@ -168,7 +167,32 @@
         "#666666", "#685742", "#5f875f", "#b36d43",
         "#78824b", "#bb7744", "#c9a554", "#d7c483"
       ]
+    },
+
+    "ember-ridge": {
+      "name": "Ember Ridge",
+      "mode": "dark",
+      "bg": "#230f15",
+      "bg1": "#2c171d",
+      "bg2": "#351f26",
+      "fg": "#edd8dd",
+      "muted": "#8b6a73",
+      "red": "#f68487",
+      "orange": "#d59d77",
+      "yellow": "#d5c485",
+      "green": "#89b98a",
+      "cyan": "#64bbc0",
+      "blue": "#97a9de",
+      "purple": "#bc9dd0",
+      "accent": "#d18bb5",
+      "wallpaper": "~/nix/modules/desktop/theme-switcher/themes/ember-ridge.png",
+      "source": "themes/ember-ridge.png",
+      "ansi": [
+        "#1b080f", "#f68487", "#89b98a", "#d5c485",
+        "#97a9de", "#bc9dd0", "#64bbc0", "#ccb7bd",
+        "#6f565d", "#ff9fa0", "#97ce98", "#ebd78f",
+        "#a7bbf9", "#d1ade8", "#6cd0d6", "#edd8dd"
+      ]
     }
   }
 }
-

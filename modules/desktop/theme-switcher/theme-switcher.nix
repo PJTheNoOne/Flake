@@ -6,12 +6,16 @@
 #   generated theme.kdl);
 # - Obsidian: a CSS snippet in each listed vault;
 # - the wallpaper, through awww, when the theme names one.
+#
+# `theme-from-images` makes a theme (palette + wallpaper) from each image in
+# themes/: drop an image there and run it (from-images.py has the details).
 # Quickshell (launcher and bar) reads palettes.json and the active theme
 # itself (quickshell/config/Theme.qml).
 #
 # Live from the repo, so edits apply without a rebuild: theme-switch runs
 # switch.sh from this folder, and palettes.json and obsidian-vaults are
 # linked out of the store. Only runtimeInputs changes need a rebuild.
+# from-images.py runs from the repo the same way.
 { pkgs, ... }:
 
 {
@@ -42,6 +46,16 @@
         # The repo's switch.sh, not a store copy of it.
         text = ''
           exec bash ${dir}/switch.sh "$@"
+        '';
+      })
+
+      # A theme from each image in themes/: ImageMagick extracts the
+      # palette, from-images.py builds the theme into palettes.json.
+      (pkgs.writeShellApplication {
+        name = "theme-from-images";
+        runtimeInputs = with pkgs; [ imagemagick python3 ];
+        text = ''
+          exec python3 -I ${dir}/from-images.py "$@"
         '';
       })
 
