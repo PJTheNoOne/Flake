@@ -31,3 +31,6 @@ modules/features/dev/pi/logs/*
 package.json
 package-lock.json
 common/pi/*
+
+# Python bytecode
+__pycache__/
